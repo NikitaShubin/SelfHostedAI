@@ -67,7 +67,21 @@ echo ""
 
 echo -e "${BOLD}🚀 Сборка и запуск контейнеров...${NC}"
 docker compose build 2>&1 | sed 's/^/   /'
+BUILD_RC=${PIPESTATUS[0]}
+if [ "$BUILD_RC" -ne 0 ]; then
+    echo ""
+    echo -e "${RED}❌ Ошибка сборки образов (код ${BUILD_RC})${NC}"
+    exit 1
+fi
+
 docker compose up -d 2>&1 | sed 's/^/   /'
+UP_RC=${PIPESTATUS[0]}
+if [ "$UP_RC" -ne 0 ]; then
+    echo ""
+    echo -e "${RED}❌ Не удалось запустить контейнеры (код ${UP_RC})${NC}"
+    echo -e "${DIM}Проверьте состояние: docker compose ps -a${NC}"
+    exit 1
+fi
 echo ""
 
 EXPECTED=$(grep -v '^#' "./models.txt" 2>/dev/null | grep -v '^$' | sed 's/#.*$//' | wc -l)
@@ -78,6 +92,7 @@ echo -e "${DIM}⏳ Ожидание запуска сервисов...${NC}"
 
 WAIT_START=$(date +%s)
 TIMEOUT=120
+FAILED=0
 
 wait_service() {
     local name=$1 url=$2 color=$3
@@ -98,11 +113,16 @@ wait_service() {
     done
 }
 
-wait_service "Ollama"    "http://localhost:${OLLAMA_PORT}/api/tags"       "$GREEN"
-wait_service "Dashboard" "http://localhost:${DASHBOARD_PORT}/api/system-info" "$PURPLE"
-wait_service "WebUI"     "http://localhost:${WEBUI_PORT}"                  "$CYAN"
+wait_service "Ollama"    "http://localhost:${OLLAMA_PORT}/api/tags"       "$GREEN" || FAILED=1
+wait_service "Dashboard" "http://localhost:${DASHBOARD_PORT}/api/system-info" "$PURPLE" || FAILED=1
+wait_service "WebUI"     "http://localhost:${WEBUI_PORT}"                  "$CYAN" || FAILED=1
 
 echo ""
+if [ "$FAILED" -ne 0 ]; then
+    echo -e "${RED}❌ Не все сервисы запустились${NC}"
+    echo -e "${DIM}Проверьте логи: docker compose logs${NC}"
+    exit 1
+fi
 echo -e "${GREEN}✅ Все сервисы запущены${NC}"
 echo ""
 
