@@ -1,21 +1,27 @@
 # Список моделей для автоматической загрузки в Ollama.
 #
 # Раскомментируйте нужные модели. Загрузка выполняется в порядке указания.
+# Удаление строки из списка НЕ удаляет модель из Ollama (см. README).
 
-# Популярные чат-модели:
-# llama3.1:8b-instruct-q4_K_M    # Хороший баланс скорости и качества (8B параметров)
-# qwen2.5:7b-instruct            # Сильная многоязычная модель (7B параметров)
-# mistral:7b-instruct            # Компактная и эффективная модель (7B параметров)
+# --- Чат (general-purpose) ---
+gpt-oss:120b              # Reasoning/чат флагман (MXFP4, ~65GB, почти влезает в VRAM)
+qwen3.8:27b               # Лидер чата + VLM: русский, vision, tools, ~108 tok/s
 
-# Специализированные модели:
-#nomic-embed-text:latest        # Модель для эмбеддингов (векторизации текста)
-#qwen2.5-coder:7b-instruct      # Специализированная модель для программирования
-# llava:7b                       # Мультимодальная модель (текст + изображения)
+# --- Кодинг (agentic) ---
+north-mini-code-1.0:q8_0  # Специализированный агентный кодер, 488K ctx, ~100-140 tok/s
+qwen3.6:35b-a3b-coding    # Быстрый кодинг + vision: ~258 tok/s, 22GB
+ornith:35b                # Agentic coding, ~223 tok/s, tools (без vision)
 
-# Большие модели (требуют больше ресурсов):
-gpt-oss:120b
-#glm-4.7-flash:q8_0
-#nemotron-cascade-2:latest
-
-qwen3.8-flash-next:125b-mlx
-qwen3.8-flash-next:125b-a6b-nvfp4
+# --- VLM ---
+nemotron3:33b             # Omni (image/video/audio/text), точный OCR, ~289 tok/s
+ornith-1.5:35b            # Vision-модель (уже стояла), 23GB
+muse-glimmer:30b          # Vision-агент Meta, 18GB, ~70 tok/s
+minicpm-v4.5:latest       # Лёгкий VLM (6.1GB), ~204 tok/s — быстрый запасной вариант
+# --- Свежие тестовые (август-сентябрь 2026) ---
+#gemma4:26b-a4b-it-mtp-q4_K_M           # Модальная: vision+tools+thinking, ~170-188 tok/s, MTP для агентов
+#nemotron-3.5-lightning:30b-a3b-q4_K_M  # Агентный, tools+thinking, ~378 tok/s, 1M ctx (без vision)
+#eriktonon/deepseek-v4.1-flash-1017:27b
+#ninjasatwork/deepseek-v4-flash-abliterated:latest
+#nemotron-3.5-bolt:latest
+#gemma4:31b
+#qwen3.8:27b-bf16
