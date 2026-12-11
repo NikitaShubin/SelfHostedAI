@@ -6,6 +6,7 @@
 # --- Чат (general-purpose) ---
 gpt-oss:120b              # Reasoning/чат флагман (MXFP4, ~65GB, почти влезает в VRAM)
 qwen3.8:27b               # Лидер чата + VLM: русский, vision, tools, ~108 tok/s
+qwen4:35b-a3b-q4_K_M      # Qwen 4 (35B, 3B active): vision+tools, 1M ctx, ~34.5GB — лучший вариант, влезает в 2×32GB; BF16 (~106GB) не влезет
 
 # --- Кодинг (agentic) ---
 north-mini-code-1.0:q8_0  # Специализированный агентный кодер, 488K ctx, ~100-140 tok/s
