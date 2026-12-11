@@ -127,7 +127,9 @@ echo -e "${GREEN}✅ Все сервисы запущены${NC}"
 echo ""
 
 wait_start=$(date +%s)
-LOAD_TIMEOUT=600
+STALL_TIMEOUT=${MODEL_LOAD_STALL_TIMEOUT:-300} # секунд без активной загрузки/новых моделей
+LAST_PROGRESS=$wait_start
+LAST_LOADED=-1
 
 while true; do
     clear
@@ -142,15 +144,6 @@ while true; do
     "./monitor.sh"
     echo ""
 
-    if [ "$elapsed" -ge "$LOAD_TIMEOUT" ]; then
-        echo -e "${RED}════════════════════════════════════════${NC}"
-        echo -e "${RED}  ❌ Таймаут загрузки (${LOAD_TIMEOUT}с)${NC}"
-        echo -e "${RED}  Не все модели загрузились${NC}"
-        echo -e "${RED}  Проверьте: docker compose logs ollama${NC}"
-        echo -e "${RED}════════════════════════════════════════${NC}"
-        break
-    fi
-
     LOADED=$(curl -s "http://localhost:${OLLAMA_PORT}/api/tags" | grep -o '"name"' | wc -l)
     if [ "$LOADED" -ge "$EXPECTED" ]; then
         echo ""
@@ -159,8 +152,31 @@ while true; do
         echo -e "${GREEN}  🟢 Стек готов к работе${NC}"
         echo -e "${GREEN}════════════════════════════════════════${NC}"
         break
-    else
-        echo -e "  ${YELLOW}📊${NC} ${BOLD}${LOADED}/${EXPECTED}${NC} моделей"
-        sleep 3
     fi
+
+    # Пока внутри контейнера живёт ollama pull, цикл не прерываем по общему
+    # таймауту: большие модели могут качаться часами.
+    PULL_ACTIVE=0
+    if docker exec ollama ps aux 2>/dev/null | grep -qE "[o]llama pull"; then
+        PULL_ACTIVE=1
+    fi
+
+    # Прогресс — это либо новая загруженная модель, либо активный pull.
+    if [ "$LOADED" -ne "$LAST_LOADED" ] || [ "$PULL_ACTIVE" = "1" ]; then
+        LAST_PROGRESS=$(date +%s)
+        LAST_LOADED=$LOADED
+    fi
+
+    IDLE=$(( $(date +%s) - LAST_PROGRESS ))
+    if [ "$IDLE" -ge "$STALL_TIMEOUT" ] && [ "$PULL_ACTIVE" = "0" ]; then
+        echo -e "${RED}════════════════════════════════════════${NC}"
+        echo -e "${RED}  ❌ Загрузка не продвигается ${STALL_TIMEOUT}с${NC}"
+        echo -e "${RED}  Загружено ${LOADED}/${EXPECTED} моделей${NC}"
+        echo -e "${RED}  Проверьте: docker compose logs ollama${NC}"
+        echo -e "${RED}════════════════════════════════════════${NC}"
+        break
+    fi
+
+    echo -e "  ${YELLOW}📊${NC} ${BOLD}${LOADED}/${EXPECTED}${NC} моделей"
+    sleep 3
 done
