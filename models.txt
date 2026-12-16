@@ -19,10 +19,16 @@ ornith-1.5:35b            # Vision-модель (уже стояла), 23GB
 muse-glimmer:30b          # Vision-агент Meta, 18GB, ~70 tok/s
 minicpm-v4.5:latest       # Лёгкий VLM (6.1GB), ~204 tok/s — быстрый запасной вариант
 # --- Свежие тестовые (август-сентябрь 2026) ---
-#gemma4:26b-a4b-it-mtp-q4_K_M           # Модальная: vision+tools+thinking, ~170-188 tok/s, MTP для агентов
-#nemotron-3.5-lightning:30b-a3b-q4_K_M  # Агентный, tools+thinking, ~378 tok/s, 1M ctx (без vision)
-#eriktonon/deepseek-v4.1-flash-1017:27b
-#ninjasatwork/deepseek-v4-flash-abliterated:latest
-#nemotron-3.5-bolt:latest
-#gemma4:31b
-#qwen3.8:27b-bf16
+gemma4:26b-a4b-it-mtp-q4_K_M           # Модальная: vision+tools+thinking, ~170-188 tok/s, MTP для агентов
+nemotron-3.5-lightning:30b-a3b-q4_K_M  # Агентный, tools+thinking, ~378 tok/s, 1M ctx (без vision)
+eriktonon/deepseek-v4.1-flash-1017:27b
+nemotron-3.5-bolt:latest
+gemma4:31b
+qwen3.8:27b-bf16
+
+# --- Свежие тестовые (декабрь 2026) ---
+inkling-2-mini:26b-a5b-iq4_NL             # Inkling 2 Mini: 26B MoE, vision, IQ4_NL, ~17GB
+hf.co/ggml-org/Inkling-2-Mini-GGUF:Q8_0   # Inkling 2 Mini: тот же 26B, Q8_0, ~26GB — качественнее IQ4_NL (у unsloth битый HF-манифест)
+flint:latest                              # Flint (original): 39.8B, NVFP4 (Blackwell), tools+thinking, ~21.3GB
+flint-1.1:40b-a2b-q4_K_M                  # Flint 1.1: 40B MoE (2.5B active), coding-агент, tools+thinking, 262K ctx, ~22.5GB
+#flint-1.1:40b-a2b-bf16                   # ~74GB — не влезает в VRAM, только с сильным offload
