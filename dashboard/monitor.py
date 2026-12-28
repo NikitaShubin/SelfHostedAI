@@ -650,10 +650,12 @@ def get_ollama_models():
                 }
             )
 
-        # Проверяем, не загружается ли ещё модель (llama-server в процессе прогрева)
-        loading = get_loading_model()
-        if loading and not any(m["name"] == loading["name"] for m in models):
-            models.append(loading)
+        # Проверяем, не загружаются ли ещё модели (llama-server в процессе прогрева)
+        loaded_names = {m["name"] for m in models}
+        for loading in get_loading_models(loaded_names):
+            if loading["name"] not in loaded_names:
+                models.append(loading)
+                loaded_names.add(loading["name"])
 
         return jsonify({"success": True, "models": models, "count": len(models)})
     except Exception as e:
@@ -661,74 +663,175 @@ def get_ollama_models():
         return jsonify({"success": False, "models": [], "count": 0, "error": str(e)})
 
 
-def get_loading_model():
-    """Определить модель, которая сейчас загружается (llama-server запущен, но /api/ps ещё пуст)"""
+OLLAMA_MANIFESTS_DIR = "/root/.ollama/models/manifests"
+OLLAMA_DEFAULT_REGISTRY = "registry.ollama.ai"
+OLLAMA_DEFAULT_NAMESPACE = "library"
+
+
+def model_name_from_manifest_path(path):
+    """Преобразовать путь манифеста Ollama в имя модели: namespace/model:tag"""
+    manifest_root = OLLAMA_MANIFESTS_DIR.rstrip("/") + "/"
+    if path.startswith(manifest_root):
+        rel_path = path[len(manifest_root):]
+    elif "/manifests/" in path:
+        rel_path = path.split("/manifests/", 1)[1]
+    else:
+        return None
+
+    parts = [part for part in rel_path.strip("/").split("/") if part]
+    if len(parts) < 3:
+        return None
+    if len(parts) == 3:
+        registry = OLLAMA_DEFAULT_REGISTRY
+        namespace, model, tag = parts
+    else:
+        registry = parts[0]
+        namespace = "/".join(parts[1:-2])
+        model, tag = parts[-2], parts[-1]
+
+    if registry == OLLAMA_DEFAULT_REGISTRY:
+        if namespace == OLLAMA_DEFAULT_NAMESPACE:
+            return f"{model}:{tag}"
+        return f"{namespace}/{model}:{tag}"
+    return f"{registry}/{namespace}/{model}:{tag}"
+
+
+def get_llama_server_hashes(ps_output):
+    """Найти хеши blob-моделей во всех процессах llama-server"""
+    hashes = []
+    for line in ps_output.splitlines():
+        if "llama-server" not in line or "--model" not in line:
+            continue
+        for match in re.finditer(r"--model(?:=|\s+)(\S+)", line):
+            model_path = match.group(1)
+            path_match = re.search(r"(?:^|/)sha256-([0-9a-fA-F]+)$", model_path)
+            if path_match is None:
+                path_match = re.search(r"sha256-([0-9a-fA-F]+)", model_path)
+            if path_match is None:
+                continue
+            hex_hash = path_match.group(1)
+            if hex_hash not in hashes:
+                hashes.append(hex_hash)
+    return hashes
+
+
+def find_manifest_model_names(hex_hash):
+    """Найти имена моделей в манифестах, ссылающихся на blob с данным хешем"""
+    # В манифестах хеш записан как sha256:hex_hash
+    grep = subprocess.run(
+        ["docker", "exec", "ollama", "find",
+         OLLAMA_MANIFESTS_DIR, "-type", "f",
+         "-exec", "grep", "-l", hex_hash, "{}", "+"],
+        capture_output=True, text=True, timeout=10,
+    )
+    if grep.returncode != 0 or not grep.stdout.strip():
+        return []
+
+    names = []
+    for path in grep.stdout.splitlines():
+        name = model_name_from_manifest_path(path.strip())
+        if name and name not in names:
+            names.append(name)
+    return names
+
+
+def get_ollama_tags_by_name():
+    """Получить теги Ollama, проиндексированные по имени модели"""
+    try:
+        tags_req = urllib.request.Request("http://ollama:11434/api/tags")
+        with urllib.request.urlopen(tags_req, timeout=10) as tags_resp:
+            tags_data = json.loads(tags_resp.read().decode())
+        return {
+            m["name"]: m
+            for m in tags_data.get("models", [])
+            if m.get("name")
+        }
+    except Exception:
+        return {}
+
+
+def build_loading_model(name, tags_by_name):
+    """Собрать запись загружающейся модели, обогатив данными из /api/tags"""
+    tag_info = tags_by_name.get(name)
+    if not tag_info:
+        return {"name": name, "status": "loading", "size": 0}
+
+    details = tag_info.get("details", {})
+    size = tag_info.get("size", 0)
+    if size > 1073741824:
+        size_formatted = f"{size / 1073741824:.1f} GB"
+    elif size > 0:
+        size_formatted = f"{size / 1048576:.0f} MB"
+    else:
+        size_formatted = ""
+
+    return {
+        "name": name,
+        "status": "loading",
+        "size": size,
+        "size_formatted": size_formatted,
+        "processor": details.get("format", ""),
+        "family": details.get("family", ""),
+        "parameter_size": details.get("parameter_size", ""),
+        "quantization": details.get("quantization_level", ""),
+    }
+
+
+def get_loading_models(loaded_names=None):
+    """Определить загружающиеся модели: llama-server запущен, но модели ещё нет в /api/ps"""
     try:
         result = subprocess.run(
             ["docker", "exec", "ollama", "ps", "aux"],
             capture_output=True, text=True, timeout=10,
         )
         if result.returncode != 0:
-            return None
+            return []
 
-        hex_hash = None
-        for line in result.stdout.split("\n"):
-            if "llama-server" in line and "--model" in line:
-                m = re.search(r"--model\s+\S+/sha256-(\w+)", line)
-                if m:
-                    hex_hash = m.group(1)
+        hex_hashes = get_llama_server_hashes(result.stdout)
+        if not hex_hashes:
+            return []
+
+        loaded_names = set(loaded_names or [])
+        tags_by_name = None
+        loading_models = []
+        seen_names = set()
+        for hex_hash in hex_hashes:
+            names = find_manifest_model_names(hex_hash)
+            if not names:
+                fallback_name = f"sha256-{hex_hash}"
+                if fallback_name not in loaded_names and fallback_name not in seen_names:
+                    loading_models.append(
+                        {"name": fallback_name, "status": "loading", "size": 0}
+                    )
+                    seen_names.add(fallback_name)
+                continue
+
+            if any(name in loaded_names for name in names):
+                continue
+
+            if tags_by_name is None:
+                tags_by_name = get_ollama_tags_by_name()
+            name = names[0]
+            for candidate in names:
+                if candidate in tags_by_name:
+                    name = candidate
                     break
 
-        if not hex_hash:
-            return None
+            if name in seen_names:
+                continue
+            seen_names.add(name)
+            loading_models.append(build_loading_model(name, tags_by_name))
 
-        # Ищем в манифестах модель, использующую этот blob
-        # В манифестах хеш записан как sha256:hex_hash
-        grep = subprocess.run(
-            ["docker", "exec", "ollama", "find",
-             "/root/.ollama/models/manifests", "-type", "f",
-             "-exec", "grep", "-l", hex_hash, "{}", "+"],
-            capture_output=True, text=True, timeout=10,
-        )
-
-        name = None
-        if grep.returncode == 0 and grep.stdout.strip():
-            path = grep.stdout.strip().split("\n")[0]
-            m = re.search(r"library/([^/]+)/([^/]+)$", path)
-            if m:
-                name = f"{m.group(1)}:{m.group(2)}"
-
-        if not name:
-            return {"name": f"sha256-{hex_hash}", "status": "loading", "size": 0}
-
-        # Обогащаем данными из /api/tags (размер на диске, параметры, квантование)
-        try:
-            tags_req = urllib.request.Request("http://ollama:11434/api/tags")
-            with urllib.request.urlopen(tags_req, timeout=10) as tags_resp:
-                tags_data = json.loads(tags_resp.read().decode())
-            for m in tags_data.get("models", []):
-                if m.get("name") == name:
-                    details = m.get("details", {})
-                    return {
-                        "name": name,
-                        "status": "loading",
-                        "size": m.get("size", 0),
-                        "size_formatted": m.get("size", 0) > 0 and (
-                            f"{m['size'] / 1073741824:.1f} GB" if m['size'] > 1073741824
-                            else f"{m['size'] / 1048576:.0f} MB"
-                        ) or "",
-                        "processor": details.get("format", ""),
-                        "family": details.get("family", ""),
-                        "parameter_size": details.get("parameter_size", ""),
-                        "quantization": details.get("quantization_level", ""),
-                    }
-        except Exception:
-            pass
-
-        return {"name": name, "status": "loading", "size": 0}
+        return loading_models
     except Exception as e:
         logger.error(f"❌ Ошибка определения загружаемой модели: {e}")
-        return None
+        return []
+
+
+def get_loading_model(loaded_names=None):
+    """Определить модель, которая сейчас загружается (llama-server запущен, но /api/ps ещё пуст)"""
+    loading_models = get_loading_models(loaded_names)
+    return loading_models[0] if loading_models else None
 
 
 logger.info("=== ИНИЦИАЛИЗАЦИЯ ПАНЕЛИ УПРАВЛЕНИЯ ===")
