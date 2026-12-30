@@ -27,6 +27,7 @@ RUN pip install --no-cache-dir \
 
 COPY monitor.py .
 COPY templates ./templates
+COPY static ./static
 
 EXPOSE 5000
 

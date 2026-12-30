@@ -3,751 +3,1178 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
     <title>AI Stack Dashboard</title>
     <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cGF0aCBmaWxsPSIjMzNjZmZmIiBkPSJNNTAgMTVhMzUgMzUgMCAxIDAgMCA3MCAzNSAzNSAwIDEgMCAwLTcwem0wIDVhMzAgMzAgMCAxIDEgMCA2MCAzMCAzMCAwIDEgMSAwLTYwek00MSA0NWgxOHYxMEg0MXpNNTEgNzBsLTEwLTIwIDItMSA4IDE4em0tMi01bC04LTE4IDItMSA4IDE4em0yMCAyMGwtMTAtMjAgMi0xIDggMTh6bS0yLTVsLTgtMTggMi0xIDggMTh6Ii8+PHBhdGggZmlsbD0iIzAwOTZmZiIgZD0iTTUwIDIwYzE2LjU0OCAwIDMwIDE3Ljk1MiAzMCAzNS4wMzcgMCAxNy4wODYtMTMuNDUyIDMwLjk2My0zMCAzMC45NjNzLTMwLTEzLjk2My0zMC0zMC45NjNDMjAgMzcuOTUyIDMzLjQ1MiAyMCA1MCAyMG0wLTExQzMyLjk1NyA5IDE4IDI1LjIyNyAxOCA0NS4wMzcgMCA2NC44NDggMTQuOTU3IDgxIDMyIDgxczMyLTE2LjE1MiAzMi0zNS45NjNDNjQgMjUuMjI3IDQ5LjA0MyA5IDMyIDl6Ii8+PC9zdmc+Cg==">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="/static/chart.umd.min.js"></script>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
+        :root {
+            --bg: #0a1220;
+            --surface: #101a2c;
+            --surface-raised: #152238;
+            --surface-hover: #1a2a45;
+            --border: #1e2f48;
+            --border-strong: #2d4363;
+            --text: #e7eef8;
+            --text-muted: #9fb0c6;
+            --text-subtle: #8a9cb4;
+            --accent-system: #62a8ff;
+            --accent-ollama: #f472b6;
+            --chart-system-fill: rgba(98, 168, 255, 0.16);
+            --chart-ollama-fill: rgba(244, 114, 182, 0.16);
+            --chart-grid: rgba(138, 156, 180, 0.16);
+            --chart-surface: #0e1728;
+            --success: #4ade80;
+            --warning: #fbbf24;
+            --warning-text: #fde68a;
+            --warning-surface: rgba(251, 191, 36, 0.13);
+            --warning-surface-hover: rgba(251, 191, 36, 0.22);
+            --warning-border: rgba(251, 191, 36, 0.36);
+            --danger: #f87171;
+            --danger-text: #fca5a5;
+            --danger-surface: rgba(239, 68, 68, 0.14);
+            --danger-surface-hover: rgba(239, 68, 68, 0.24);
+            --danger-border: rgba(248, 113, 113, 0.36);
+            --focus: #93c5fd;
+            --selection-bg: #60a5fa;
+            --selection-text: #07101e;
+            --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            --font-data: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+            --radius: 12px;
+            --radius-control: 9px;
+        }
+
+        *,
+        *::before,
+        *::after {
             box-sizing: border-box;
         }
-        
+
+        html {
+            color-scheme: dark;
+        }
+
+        html,
         body {
-            font-family: 'Segoe UI', 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
             margin: 0;
-            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-            color: #e2e8f0;
+            padding: 0;
+        }
+
+        body {
             min-height: 100vh;
-            padding: 20px;
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--font);
+            font-size: 14px;
+            line-height: 1.45;
+            -webkit-font-smoothing: antialiased;
+            text-rendering: optimizeLegibility;
+            caret-color: var(--accent-system);
         }
-        
-        .header {
+
+        h1,
+        h2,
+        p,
+        dl,
+        dd,
+        dt {
+            margin: 0;
+        }
+
+        button {
+            font: inherit;
+        }
+
+        a {
+            color: var(--accent-system);
+            text-underline-offset: 3px;
+        }
+
+        ::selection {
+            background: var(--selection-bg);
+            color: var(--selection-text);
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--focus);
+            outline-offset: 2px;
+        }
+
+        .icon-sprite {
+            position: absolute;
+            width: 0;
+            height: 0;
+            overflow: hidden;
+        }
+
+        .icon {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            flex: none;
+            vertical-align: middle;
+        }
+
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        .app-shell {
             display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 20px;
-            padding-bottom: 15px;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+            flex-direction: column;
+            gap: 12px;
+            width: 100%;
+            max-width: 1920px;
+            min-height: 100vh;
+            margin: 0 auto;
+            padding: 12px;
         }
-        
-        .header-left {
-            flex: 1;
-        }
-        
-        .header h1 {
-            color: #f8fafc;
-            font-size: 1.8em;
-            font-weight: 700;
-            background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            margin-bottom: 5px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        
-        .header h1::before {
-            content: "🤖";
-            font-size: 1em;
-            filter: drop-shadow(0 2px 4px rgba(59, 130, 246, 0.3));
-        }
-        
-        .header h1::after {
-            content: "📊";
-            font-size: 1em;
-            filter: drop-shadow(0 2px 4px rgba(59, 130, 246, 0.3));
-        }
-        
-        .header p {
-            color: #94a3b8;
-            font-size: 0.85em;
-            margin-top: 3px;
-        }
-        
-        .header-info {
-            display: flex;
-            gap: 15px;
-        }
-        
-        .info-item {
+
+        .topbar {
             display: flex;
             flex-direction: column;
             align-items: flex-start;
-            background: rgba(15, 23, 42, 0.5);
-            border-radius: 8px;
-            padding: 6px 10px;
-            border: 1px solid rgba(148, 163, 184, 0.1);
-            min-width: 120px;
+            gap: 10px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border);
         }
-        
-        .info-label {
-            color: #94a3b8;
-            font-size: 0.75em;
-            margin-bottom: 2px;
+
+        .brand h1 {
+            color: var(--text);
+            font-size: 24px;
+            font-weight: 700;
+            line-height: 1.15;
+            letter-spacing: -0.025em;
+        }
+
+        .brand p {
+            margin-top: 3px;
+            color: var(--text-muted);
+            font-size: 12.5px;
+        }
+
+        .topbar-meta {
+            width: 100%;
+        }
+
+        .meta-list {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0;
+        }
+
+        .meta-item {
+            min-width: 0;
+            padding: 0 12px;
+            border-left: 1px solid var(--border);
+        }
+
+        .meta-item:first-child {
+            border-left: 0;
+        }
+
+        .meta-label {
+            display: block;
+            color: var(--text-subtle);
+            font-size: 12px;
+            line-height: 1.25;
+        }
+
+        .meta-value {
+            display: block;
+            margin-top: 2px;
+            color: var(--text);
+            font-size: 13px;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.3;
             white-space: nowrap;
         }
-        
-        .info-value {
-            color: #e2e8f0;
-            font-family: 'Monaco', 'Consolas', monospace;
-            font-size: 0.85em;
-            font-weight: 500;
-            white-space: nowrap;
+
+        .meta-value.status-connecting {
+            color: var(--warning-text);
         }
-        
-        .status-connecting {
-            color: #fbbf24 !important;
+
+        .meta-value.status-connected {
+            color: var(--success);
         }
-        
-        .status-connected {
-            color: #4ade80 !important;
+
+        .meta-value.status-error {
+            color: var(--danger);
         }
-        
-        .status-error {
-            color: #f87171 !important;
+
+        .dashboard {
+            display: flex;
+            flex: 1 1 auto;
+            flex-direction: column;
+            gap: 12px;
+            min-height: 0;
         }
-        
+
         .charts-grid {
             display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 20px;
+            grid-template-columns: 1fr;
+            gap: 12px;
         }
-        
-        @media (max-width: 1200px) {
-            .charts-grid {
-                grid-template-columns: 1fr;
-            }
+
+        .chart-card,
+        .models-panel {
+            min-width: 0;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
         }
-        
-        .chart-box {
-            background: rgba(15, 23, 42, 0.6);
-            padding: 15px;
-            border-radius: 12px;
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            position: relative;
-            overflow: hidden;
-            min-height: 340px;
+
+        .chart-card {
             display: flex;
             flex-direction: column;
-            box-shadow: 
-                0 8px 32px rgba(0, 0, 0, 0.3),
-                0 0 0 1px rgba(148, 163, 184, 0.1);
+            gap: 6px;
+            min-height: 300px;
+            padding: 10px 12px;
+            overflow: hidden;
         }
-        
-        .chart-box::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 3px;
-            background: linear-gradient(90deg, #3b82f6, #60a5fa, #93c5fd);
-            border-radius: 12px 12px 0 0;
-        }
-        
+
         .chart-header {
             display: flex;
-            justify-content: space-between;
             align-items: center;
-            margin-bottom: 10px;
-            padding-bottom: 8px;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+            justify-content: space-between;
+            min-height: 22px;
         }
-        
-        .chart-title {
-            font-size: 0.95em;
-            font-weight: 600;
-            color: #f1f5f9;
+
+        .chart-title,
+        .panel-title {
             display: flex;
             align-items: center;
-            gap: 5px;
+            gap: 8px;
+            color: var(--text);
+            font-size: 14px;
+            font-weight: 650;
+            line-height: 1.25;
+            letter-spacing: -0.005em;
         }
-        
-        .chart-icon {
-            font-size: 1em;
+
+        .chart-title .icon,
+        .panel-title .icon {
+            color: var(--text-subtle);
         }
-        
-        .chart-container {
-            flex: 1;
+
+        .chart-body {
             position: relative;
-            margin-bottom: 8px;
+            flex: 1 1 auto;
+            min-height: 180px;
+        }
+
+        .chart-body canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        .no-data {
+            position: absolute;
+            inset: 0;
             display: flex;
             align-items: center;
             justify-content: center;
-        }
-        
-        .no-data {
+            padding: 8px;
+            color: var(--text-subtle);
+            font-size: 12.5px;
             text-align: center;
-            color: #94a3b8;
-            font-size: 0.9em;
-            padding: 20px;
         }
-        
-        .current-values {
-            margin-top: auto;
-            padding: 8px 10px;
-            background: rgba(15, 23, 42, 0.3);
-            border-radius: 8px;
-            font-size: 0.8em;
-            border: 1px solid rgba(255, 255, 255, 0.05);
-        }
-        
-        .values-grid {
+
+        .chart-values {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 6px;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            gap: 0;
+            padding-top: 7px;
+            border-top: 1px solid var(--border);
         }
-        
+
         .value-item {
             display: flex;
             align-items: center;
-            gap: 6px;
-            padding: 4px 6px;
-            border-radius: 4px;
-            background: rgba(30, 41, 59, 0.2);
+            gap: 7px;
+            min-width: 0;
         }
-        
+
+        .value-item + .value-item {
+            padding-left: 10px;
+            border-left: 1px solid var(--border);
+        }
+
         .value-dot {
-            width: 6px;
-            height: 6px;
+            width: 7px;
+            height: 7px;
+            flex: none;
             border-radius: 50%;
-            flex-shrink: 0;
         }
-        
+
         .system-dot {
-            background: #60a5fa;
-            box-shadow: 0 0 4px rgba(96, 165, 250, 0.5);
+            background: var(--accent-system);
         }
-        
+
         .ollama-dot {
-            background: #f472b6;
-            box-shadow: 0 0 4px rgba(244, 114, 182, 0.5);
+            background: var(--accent-ollama);
         }
-        
+
         .value-content {
-            flex: 1;
             display: flex;
+            flex: 1;
+            align-items: baseline;
             justify-content: space-between;
-            align-items: center;
-            gap: 8px;
+            gap: 6px;
+            min-width: 0;
         }
-        
+
         .value-name {
-            color: #94a3b8;
-            font-size: 0.8em;
+            color: var(--text-muted);
+            font-size: 12px;
             white-space: nowrap;
         }
-        
+
         .value-numbers {
             display: flex;
-            flex-direction: column;
-            align-items: flex-end;
-            gap: 1px;
+            align-items: baseline;
+            gap: 6px;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
         }
-        
+
         .value-percent {
-            font-weight: 600;
-            font-size: 0.9em;
-            white-space: nowrap;
+            font-size: 13px;
+            font-weight: 650;
         }
-        
+
         .system-percent {
-            color: #60a5fa;
+            color: var(--accent-system);
         }
-        
+
         .ollama-percent {
-            color: #f472b6;
+            color: var(--accent-ollama);
         }
-        
+
         .value-absolute {
-            font-size: 0.75em;
-            color: #cbd5e1;
-            opacity: 0.9;
-            white-space: nowrap;
+            color: var(--text-subtle);
+            font-size: 12px;
         }
-        
-        canvas {
-            width: 100% !important;
-            height: 200px !important;
+
+        .models-panel {
+            display: flex;
+            flex: 0 0 auto;
+            flex-direction: column;
+            gap: 6px;
+            padding: 10px 12px;
         }
-        
-        .panel {
-            background: rgba(15, 23, 42, 0.6);
-            padding: 15px;
-            border-radius: 12px;
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            margin-top: 20px;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(148, 163, 184, 0.1);
-        }
-        
-        .panel::before {
-            content: '';
-            display: block;
-            height: 3px;
-            background: linear-gradient(90deg, #f472b6, #a78bfa, #60a5fa);
-            border-radius: 12px 12px 0 0;
-            margin: -15px -15px 15px -15px;
-        }
-        
+
         .panel-header {
             display: flex;
-            justify-content: space-between;
+            flex-wrap: wrap;
             align-items: center;
-            margin-bottom: 10px;
-            padding-bottom: 8px;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+            justify-content: space-between;
+            gap: 6px 12px;
+            min-height: 22px;
         }
-        
-        .panel-title {
-            font-size: 0.95em;
-            font-weight: 600;
-            color: #f1f5f9;
+
+        .panel-actions {
             display: flex;
             align-items: center;
-            gap: 5px;
+            gap: 6px;
         }
-        
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            min-height: 44px;
+            padding: 0 14px;
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-control);
+            background: var(--surface-raised);
+            color: var(--text);
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1;
+            text-decoration: none;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+        }
+
+        .btn:hover:not(:disabled) {
+            background: var(--surface-hover);
+        }
+
+        .btn:active:not(:disabled) {
+            background: var(--surface);
+        }
+
+        .btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        .btn-icon {
+            width: 44px;
+            padding: 0;
+            color: var(--text-muted);
+        }
+
+        .btn-danger {
+            color: var(--danger-text);
+            background: var(--danger-surface);
+            border-color: var(--danger-border);
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            background: var(--danger-surface-hover);
+            border-color: var(--danger);
+        }
+
+        .btn-cancel {
+            color: var(--warning-text);
+            background: var(--warning-surface);
+            border-color: var(--warning-border);
+        }
+
+        .btn-cancel:hover:not(:disabled) {
+            background: var(--warning-surface-hover);
+            border-color: var(--warning);
+        }
+
         .model-list {
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 0;
+            min-height: 46px;
+            max-height: clamp(52px, 15vh, 140px);
+            overflow-y: auto;
+            padding: 0;
+            scrollbar-width: thin;
+            scrollbar-color: var(--border-strong) transparent;
         }
-        
+
         .model-item {
             display: flex;
-            justify-content: space-between;
             align-items: center;
-            padding: 8px 12px;
-            background: rgba(30, 41, 59, 0.4);
-            border-radius: 8px;
-            border: 1px solid rgba(148, 163, 184, 0.08);
+            justify-content: space-between;
+            gap: 12px;
+            min-width: 0;
+            padding: 7px 0;
+            border-top: 1px solid var(--border);
         }
-        
+
+        .model-item:first-child {
+            padding-top: 2px;
+            border-top: 0;
+        }
+
         .model-info {
             display: flex;
             flex-direction: column;
             gap: 2px;
+            min-width: 0;
         }
-        
+
         .model-name {
-            color: #e2e8f0;
-            font-weight: 500;
-            font-size: 0.85em;
-            font-family: 'Monaco', 'Consolas', monospace;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+            color: var(--text);
+            font-family: var(--font-data);
+            font-size: 12.5px;
+            font-weight: 600;
+            line-height: 1.35;
         }
-        
+
+        .model-name-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
         .model-details {
-            color: #94a3b8;
-            font-size: 0.75em;
+            color: var(--text-subtle);
+            font-size: 12px;
+            line-height: 1.35;
         }
-        
-        .model-loading {
-            border-color: rgba(234, 179, 8, 0.3);
-            background: rgba(234, 179, 8, 0.06);
-        }
-        
+
         .loading-badge {
-            color: #eab308;
-            font-size: 0.75em;
-            font-weight: 400;
+            color: var(--warning-text);
+            font-family: var(--font);
+            font-size: 12px;
+            font-weight: 500;
+            white-space: nowrap;
         }
-        
+
         .loading-spinner {
-            display: inline-block;
             width: 12px;
             height: 12px;
-            border: 2px solid rgba(234, 179, 8, 0.3);
-            border-top-color: #eab308;
+            flex: none;
+            border: 2px solid var(--warning-border);
+            border-top-color: var(--warning-text);
             border-radius: 50%;
             animation: spin 0.8s linear infinite;
-            vertical-align: middle;
         }
-        
+
         @keyframes spin {
-            to { transform: rotate(360deg); }
+            to {
+                transform: rotate(360deg);
+            }
         }
-        
-        .btn {
-            padding: 5px 12px;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 0.8em;
-            font-weight: 500;
-            transition: all 0.15s ease;
-        }
-        
-        .btn-unload {
-            background: rgba(239, 68, 68, 0.2);
-            color: #fca5a5;
-            border: 1px solid rgba(239, 68, 68, 0.3);
-        }
-        
-        .btn-unload:hover {
-            background: rgba(239, 68, 68, 0.35);
-        }
-        
-        .btn-cancel {
-            background: rgba(234, 179, 8, 0.2);
-            color: #fde68a;
-            border: 1px solid rgba(234, 179, 8, 0.3);
-        }
-        
-        .btn-cancel:hover {
-            background: rgba(234, 179, 8, 0.35);
-        }
-        
-        .btn-unload-all {
-            background: rgba(239, 68, 68, 0.15);
-            color: #f87171;
-            border: 1px solid rgba(239, 68, 68, 0.2);
-            padding: 5px 16px;
-        }
-        
-        .btn-unload-all:hover {
-            background: rgba(239, 68, 68, 0.3);
-        }
-        
-        .btn:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
-        
-        .btn-refresh {
-            background: rgba(96, 165, 250, 0.15);
-            color: #93c5fd;
-            border: 1px solid rgba(96, 165, 250, 0.2);
-            padding: 5px 12px;
-        }
-        
-        .btn-refresh:hover {
-            background: rgba(96, 165, 250, 0.3);
-        }
-        
+
         .model-status {
-            font-size: 0.75em;
-            padding: 6px 0;
-            color: #94a3b8;
+            margin: 0;
+            color: var(--text-subtle);
+            font-size: 12px;
+            line-height: 1.35;
         }
-        
+
         .model-status-success {
-            color: #4ade80;
+            color: var(--success);
         }
-        
+
         .model-status-error {
-            color: #f87171;
+            color: var(--danger);
         }
-        
+
         .model-empty {
-            color: #94a3b8;
-            font-size: 0.85em;
+            padding: 10px 0;
+            color: var(--text-subtle);
+            font-size: 12.5px;
             text-align: center;
-            padding: 20px;
+        }
+
+        .model-skeleton {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 4px 0;
+        }
+
+        .skeleton-line {
+            height: 10px;
+            border-radius: 999px;
+            background: var(--surface-hover);
+        }
+
+        .skeleton-line-main {
+            width: 42%;
+        }
+
+        .skeleton-line-sub {
+            width: 28%;
+            height: 8px;
+        }
+
+        @media (max-width: 720px) {
+            .topbar {
+                align-items: stretch;
+            }
+
+            .topbar > .btn {
+                align-self: flex-start;
+            }
+
+            .meta-list {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+
+            .meta-item {
+                display: flex;
+                align-items: baseline;
+                justify-content: space-between;
+                gap: 12px;
+                padding: 0;
+                border-left: 0;
+            }
+
+            .meta-value {
+                margin-top: 0;
+            }
+
+            .chart-card {
+                min-height: 320px;
+            }
+
+            .model-item .btn {
+                min-height: 44px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .chart-values {
+                grid-template-columns: 1fr;
+                gap: 4px;
+            }
+
+            .value-item + .value-item {
+                padding-top: 4px;
+                padding-left: 0;
+                border-top: 1px solid var(--border);
+                border-left: 0;
+            }
+        }
+
+        @media (min-width: 960px) and (min-height: 560px) {
+            html,
+            body {
+                height: 100%;
+                overflow: hidden;
+            }
+
+            .app-shell {
+                height: 100vh;
+                height: 100dvh;
+                min-height: 0;
+                gap: 12px;
+                padding: 14px 20px;
+            }
+
+            .topbar {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) auto auto;
+                align-items: center;
+                gap: 20px;
+                padding-bottom: 10px;
+            }
+
+            .brand h1 {
+                font-size: 22px;
+            }
+
+            .brand p {
+                font-size: 12px;
+            }
+
+            .topbar-meta {
+                width: auto;
+            }
+
+            .meta-list {
+                display: flex;
+                align-items: center;
+            }
+
+            .meta-item {
+                padding: 0 14px;
+            }
+
+            .topbar > .btn {
+                align-self: center;
+                min-height: 34px;
+                padding: 0 12px;
+            }
+
+            .dashboard {
+                min-height: 0;
+            }
+
+            .charts-grid {
+                flex: 1 1 auto;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                grid-template-rows: repeat(2, minmax(0, 1fr));
+                min-height: 0;
+            }
+
+            .chart-card {
+                min-height: 0;
+            }
+
+            .chart-body {
+                min-height: 0;
+            }
+
+            .btn {
+                min-height: 34px;
+                padding: 0 12px;
+            }
+
+            .btn-icon {
+                width: 34px;
+                padding: 0;
+            }
+
+            .btn-danger,
+            .btn-cancel,
+            .model-item .btn {
+                min-height: 30px;
+                padding: 0 10px;
+                font-size: 12px;
+            }
+
+            .model-list {
+                max-height: min(18vh, 140px);
+            }
+        }
+
+
+        @media (min-width: 960px) and (min-height: 560px) and (max-height: 720px) {
+            .app-shell {
+                gap: 8px;
+                padding: 8px 16px;
+            }
+
+            .topbar {
+                gap: 14px;
+                padding-bottom: 8px;
+            }
+
+            .brand h1 {
+                font-size: 20px;
+            }
+
+            .dashboard {
+                gap: 8px;
+            }
+
+            .charts-grid {
+                gap: 8px;
+            }
+
+            .chart-card {
+                gap: 4px;
+                padding: 8px 10px;
+            }
+
+            .chart-values {
+                padding-top: 5px;
+            }
+
+            .models-panel {
+                gap: 4px;
+                padding: 8px 10px;
+            }
+
+            .model-list {
+                max-height: min(15vh, 110px);
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .loading-spinner {
+                animation: none;
+                border-color: var(--warning-text);
+            }
+
+            .btn {
+                transition: none;
+            }
         }
     </style>
 </head>
 <body>
-    <div class="header">
-        <div class="header-left">
-            <h1>AI Stack Dashboard</h1>
-            <p>Панель управления: мониторинг ресурсов и управление моделями</p>
-        </div>
-        <div class="header-info">
-            <div class="info-item">
-                <div class="info-label">Интервал</div>
-                <div class="info-value" id="interval">-</div>
+    <svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true" focusable="false">
+        <symbol id="icon-cpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="6" y="6" width="12" height="12" rx="2"/>
+            <rect x="9.5" y="9.5" width="5" height="5" rx="0.5"/>
+            <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>
+        </symbol>
+        <symbol id="icon-ram" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="7" width="18" height="10" rx="2"/>
+            <path d="M7 10v4M11 10v4M15 10v4M5 17v2M9 17v2M15 17v2M19 17v2"/>
+        </symbol>
+        <symbol id="icon-gpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="6" width="18" height="11" rx="2"/>
+            <circle cx="8.5" cy="11.5" r="2.5"/>
+            <path d="M14 9.5h4M14 13h4M6 17v3M18 17v3"/>
+        </symbol>
+        <symbol id="icon-gpu-ram" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3 4 7.5 12 12l8-4.5L12 3Z"/>
+            <path d="m4 12 8 4.5 8-4.5M4 16.5 12 21l8-4.5"/>
+        </symbol>
+        <symbol id="icon-models" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
+            <path d="m3.3 7 8.7 5 8.7-5M12 22V12"/>
+        </symbol>
+        <symbol id="icon-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+            <path d="M21 3v6h-6"/>
+        </symbol>
+        <symbol id="icon-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12"/>
+            <path d="m7 10 5 5 5-5"/>
+            <path d="M5 21h14"/>
+        </symbol>
+    </svg>
+
+    <div class="app-shell">
+        <p class="sr-only" id="connectionAnnouncer" role="status" aria-live="polite"></p>
+        <header class="topbar">
+            <div class="brand">
+                <h1>AI Stack Dashboard</h1>
+                <p>Панель управления: мониторинг ресурсов и управление моделями</p>
             </div>
-            <div class="info-item">
-                <div class="info-label">Продолжительность</div>
-                <div class="info-value" id="duration">-</div>
+            <div class="topbar-meta">
+                <dl class="meta-list" aria-label="Параметры мониторинга">
+                    <div class="meta-item">
+                        <dt class="meta-label">Интервал</dt>
+                        <dd class="meta-value" id="interval">-</dd>
+                    </div>
+                    <div class="meta-item">
+                        <dt class="meta-label">Продолжительность</dt>
+                        <dd class="meta-value" id="duration">-</dd>
+                    </div>
+                    <div class="meta-item">
+                        <dt class="meta-label">Последнее обновление</dt>
+                        <dd class="meta-value status-connecting" id="lastUpdate">Подключение…</dd>
+                    </div>
+                </dl>
             </div>
-            <div class="info-item">
-                <div class="info-label">Последнее обновление</div>
-                <div class="info-value status-connecting" id="lastUpdate">Подключение...</div>
-            </div>
-        </div>
-        <a class="btn btn-refresh" href="/cert" style="margin-left:15px; text-decoration:none;" title="Скачать и установить сертификат (для голоса STT/TTS)">🔐 Сертификат</a>
-    </div>
-    
-    <div class="charts-grid">
-        <!-- CPU -->
-        <div class="chart-box">
-            <div class="chart-header">
-                <div class="chart-title">
-                    <span class="chart-icon">⚡</span> CPU
-                </div>
-            </div>
-            <div class="chart-container">
-                <div class="no-data" id="cpuNoData">Данные отсутствуют</div>
-                <canvas id="cpuChart"></canvas>
-            </div>
-            <div class="current-values">
-                <div class="values-grid">
-                    <div class="value-item">
-                        <div class="value-dot system-dot"></div>
-                        <div class="value-content">
-                            <div class="value-name">Система</div>
-                            <div class="value-numbers">
-                                <div class="value-percent system-percent" id="cpuSystemPercent">0%</div>
-                                <div class="value-absolute" id="cpuSystemCores">0 ядер</div>
+            <a class="btn" href="/cert" title="Скачать и установить сертификат (для голоса STT/TTS)">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-download"/></svg>
+                <span>Скачать сертификат</span>
+            </a>
+        </header>
+
+        <main class="dashboard">
+            <section class="charts-grid" aria-label="Графики ресурсов">
+                <article class="chart-card" aria-labelledby="cpuTitle">
+                    <div class="chart-header">
+                        <h2 class="chart-title" id="cpuTitle">
+                            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cpu"/></svg>
+                            CPU
+                        </h2>
+                    </div>
+                    <div class="chart-body">
+                        <div class="no-data" id="cpuNoData">Ожидание данных</div>
+                        <canvas id="cpuChart" role="img" aria-label="График загрузки CPU: система и Ollama"></canvas>
+                    </div>
+                    <div class="chart-values" aria-label="Текущие значения CPU">
+                        <div class="value-item">
+                            <span class="value-dot system-dot" aria-hidden="true"></span>
+                            <div class="value-content">
+                                <span class="value-name">Система</span>
+                                <span class="value-numbers">
+                                    <span class="value-percent system-percent" id="cpuSystemPercent">…</span>
+                                    <span class="value-absolute" id="cpuSystemCores">…</span>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="value-item">
+                            <span class="value-dot ollama-dot" aria-hidden="true"></span>
+                            <div class="value-content">
+                                <span class="value-name">Ollama</span>
+                                <span class="value-numbers">
+                                    <span class="value-percent ollama-percent" id="cpuOllamaPercent">…</span>
+                                    <span class="value-absolute" id="cpuOllamaCores">…</span>
+                                </span>
                             </div>
                         </div>
                     </div>
-                    <div class="value-item">
-                        <div class="value-dot ollama-dot"></div>
-                        <div class="value-content">
-                            <div class="value-name">Ollama</div>
-                            <div class="value-numbers">
-                                <div class="value-percent ollama-percent" id="cpuOllamaPercent">0%</div>
-                                <div class="value-absolute" id="cpuOllamaCores">0 ядер</div>
+                </article>
+
+                <article class="chart-card" aria-labelledby="ramTitle">
+                    <div class="chart-header">
+                        <h2 class="chart-title" id="ramTitle">
+                            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-ram"/></svg>
+                            RAM
+                        </h2>
+                    </div>
+                    <div class="chart-body">
+                        <div class="no-data" id="ramNoData">Ожидание данных</div>
+                        <canvas id="ramChart" role="img" aria-label="График использования RAM: система и Ollama"></canvas>
+                    </div>
+                    <div class="chart-values" aria-label="Текущие значения RAM">
+                        <div class="value-item">
+                            <span class="value-dot system-dot" aria-hidden="true"></span>
+                            <div class="value-content">
+                                <span class="value-name">Система</span>
+                                <span class="value-numbers">
+                                    <span class="value-percent system-percent" id="ramSystemPercent">…</span>
+                                    <span class="value-absolute" id="ramSystemValue">…</span>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="value-item">
+                            <span class="value-dot ollama-dot" aria-hidden="true"></span>
+                            <div class="value-content">
+                                <span class="value-name">Ollama</span>
+                                <span class="value-numbers">
+                                    <span class="value-percent ollama-percent" id="ramOllamaPercent">…</span>
+                                    <span class="value-absolute" id="ramOllamaValue">…</span>
+                                </span>
                             </div>
                         </div>
                     </div>
-                </div>
-            </div>
-        </div>
-        
-        <!-- RAM -->
-        <div class="chart-box">
-            <div class="chart-header">
-                <div class="chart-title">
-                    <span class="chart-icon">💾</span> RAM
-                </div>
-            </div>
-            <div class="chart-container">
-                <div class="no-data" id="ramNoData">Данные отсутствуют</div>
-                <canvas id="ramChart"></canvas>
-            </div>
-            <div class="current-values">
-                <div class="values-grid">
-                    <div class="value-item">
-                        <div class="value-dot system-dot"></div>
-                        <div class="value-content">
-                            <div class="value-name">Система</div>
-                            <div class="value-numbers">
-                                <div class="value-percent system-percent" id="ramSystemPercent">0%</div>
-                                <div class="value-absolute" id="ramSystemValue">0 GB</div>
+                </article>
+
+                <article class="chart-card" aria-labelledby="gpuTitle">
+                    <div class="chart-header">
+                        <h2 class="chart-title" id="gpuTitle">
+                            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-gpu"/></svg>
+                            GPU
+                        </h2>
+                    </div>
+                    <div class="chart-body">
+                        <div class="no-data" id="gpuUtilNoData">Ожидание данных</div>
+                        <canvas id="gpuUtilChart" role="img" aria-label="График загрузки GPU: система и Ollama"></canvas>
+                    </div>
+                    <div class="chart-values" aria-label="Текущие значения загрузки GPU">
+                        <div class="value-item">
+                            <span class="value-dot system-dot" aria-hidden="true"></span>
+                            <div class="value-content">
+                                <span class="value-name">Система</span>
+                                <span class="value-numbers">
+                                    <span class="value-percent system-percent" id="gpuUtilSystemPercent">…</span>
+                                    <span class="value-absolute" id="gpuUtilSystemValue">…</span>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="value-item">
+                            <span class="value-dot ollama-dot" aria-hidden="true"></span>
+                            <div class="value-content">
+                                <span class="value-name">Ollama</span>
+                                <span class="value-numbers">
+                                    <span class="value-percent ollama-percent" id="gpuUtilOllamaPercent">…</span>
+                                    <span class="value-absolute" id="gpuUtilOllamaValue">…</span>
+                                </span>
                             </div>
                         </div>
                     </div>
-                    <div class="value-item">
-                        <div class="value-dot ollama-dot"></div>
-                        <div class="value-content">
-                            <div class="value-name">Ollama</div>
-                            <div class="value-numbers">
-                                <div class="value-percent ollama-percent" id="ramOllamaPercent">0%</div>
-                                <div class="value-absolute" id="ramOllamaValue">0 GB</div>
+                </article>
+
+                <article class="chart-card" aria-labelledby="gpuMemTitle">
+                    <div class="chart-header">
+                        <h2 class="chart-title" id="gpuMemTitle">
+                            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-gpu-ram"/></svg>
+                            GPU RAM
+                        </h2>
+                    </div>
+                    <div class="chart-body">
+                        <div class="no-data" id="gpuMemNoData">Ожидание данных</div>
+                        <canvas id="gpuMemChart" role="img" aria-label="График использования памяти GPU: система и Ollama"></canvas>
+                    </div>
+                    <div class="chart-values" aria-label="Текущие значения памяти GPU">
+                        <div class="value-item">
+                            <span class="value-dot system-dot" aria-hidden="true"></span>
+                            <div class="value-content">
+                                <span class="value-name">Система</span>
+                                <span class="value-numbers">
+                                    <span class="value-percent system-percent" id="gpuMemSystemPercent">…</span>
+                                    <span class="value-absolute" id="gpuMemSystemValue">…</span>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="value-item">
+                            <span class="value-dot ollama-dot" aria-hidden="true"></span>
+                            <div class="value-content">
+                                <span class="value-name">Ollama</span>
+                                <span class="value-numbers">
+                                    <span class="value-percent ollama-percent" id="gpuMemOllamaPercent">…</span>
+                                    <span class="value-absolute" id="gpuMemOllamaValue">…</span>
+                                </span>
                             </div>
                         </div>
                     </div>
-                </div>
-            </div>
-        </div>
-        
-        <!-- GPU Utilization -->
-        <div class="chart-box">
-            <div class="chart-header">
-                <div class="chart-title">
-                    <span class="chart-icon">🎮</span> GPU
-                </div>
-            </div>
-            <div class="chart-container">
-                <div class="no-data" id="gpuUtilNoData">Данные отсутствуют</div>
-                <canvas id="gpuUtilChart"></canvas>
-            </div>
-            <div class="current-values">
-                <div class="values-grid">
-                    <div class="value-item">
-                        <div class="value-dot system-dot"></div>
-                        <div class="value-content">
-                            <div class="value-name">Система</div>
-                            <div class="value-numbers">
-                                <div class="value-percent system-percent" id="gpuUtilSystemPercent">0%</div>
-                                <div class="value-absolute" id="gpuUtilSystemValue">0 GPU</div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="value-item">
-                        <div class="value-dot ollama-dot"></div>
-                        <div class="value-content">
-                            <div class="value-name">Ollama</div>
-                            <div class="value-numbers">
-                                <div class="value-percent ollama-percent" id="gpuUtilOllamaPercent">0%</div>
-                                <div class="value-absolute" id="gpuUtilOllamaValue">0 GPU</div>
-                            </div>
-                        </div>
+                </article>
+            </section>
+
+            <section class="models-panel" id="modelPanel" aria-labelledby="modelsTitle">
+                <div class="panel-header">
+                    <h2 class="panel-title" id="modelsTitle">
+                        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-models"/></svg>
+                        Загруженные модели Ollama
+                    </h2>
+                    <div class="panel-actions">
+                        <button type="button" class="btn btn-icon" id="refreshModelsBtn" aria-label="Обновить список моделей" title="Обновить список моделей">
+                            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-refresh"/></svg>
+                        </button>
+                        <button type="button" class="btn btn-danger" id="unloadAllBtn">Выгрузить все</button>
                     </div>
                 </div>
-            </div>
-        </div>
-        
-        <!-- GPU Memory -->
-        <div class="chart-box">
-            <div class="chart-header">
-                <div class="chart-title">
-                    <span class="chart-icon">🧠</span> GPU RAM
-                </div>
-            </div>
-            <div class="chart-container">
-                <div class="no-data" id="gpuMemNoData">Данные отсутствуют</div>
-                <canvas id="gpuMemChart"></canvas>
-            </div>
-            <div class="current-values">
-                <div class="values-grid">
-                    <div class="value-item">
-                        <div class="value-dot system-dot"></div>
-                        <div class="value-content">
-                            <div class="value-name">Система</div>
-                            <div class="value-numbers">
-                                <div class="value-percent system-percent" id="gpuMemSystemPercent">0%</div>
-                                <div class="value-absolute" id="gpuMemSystemValue">0 GB</div>
-                            </div>
-                        </div>
+                <div id="modelList" class="model-list">
+                    <div class="model-skeleton" aria-hidden="true">
+                        <span class="skeleton-line skeleton-line-main"></span>
+                        <span class="skeleton-line skeleton-line-sub"></span>
                     </div>
-                    <div class="value-item">
-                        <div class="value-dot ollama-dot"></div>
-                        <div class="value-content">
-                            <div class="value-name">Ollama</div>
-                            <div class="value-numbers">
-                                <div class="value-percent ollama-percent" id="gpuMemOllamaPercent">0%</div>
-                                <div class="value-absolute" id="gpuMemOllamaValue">0 GB</div>
-                            </div>
-                        </div>
-                    </div>
+                    <span class="sr-only">Загрузка списка моделей</span>
                 </div>
-            </div>
-        </div>
-    </div>
-    
-    <div class="panel" id="modelPanel">
-        <div class="panel-header">
-            <div class="panel-title">
-                <span>🧠</span> Загруженные модели Ollama
-            </div>
-            <div style="display:flex;gap:8px;">
-                <button class="btn btn-refresh" id="refreshModelsBtn" onclick="loadModels()">⟳</button>
-                <button class="btn btn-unload-all" id="unloadAllBtn" onclick="unloadAllModels()">Выгрузить все</button>
-            </div>
-        </div>
-        <div id="modelList">
-            <div class="model-empty">Загрузка...</div>
-        </div>
-        <div id="modelStatus" class="model-status"></div>
+                <p id="modelStatus" class="model-status" role="status" aria-live="polite">Загрузка…</p>
+            </section>
+        </main>
     </div>
 
     <script>
         const updateInterval = {{ update_interval }};
         const maxPoints = {{ max_points }};
-        
+        const rootStyles = getComputedStyle(document.documentElement);
+        const chartTheme = {
+            system: rootStyles.getPropertyValue('--accent-system').trim(),
+            systemFill: rootStyles.getPropertyValue('--chart-system-fill').trim(),
+            ollama: rootStyles.getPropertyValue('--accent-ollama').trim(),
+            ollamaFill: rootStyles.getPropertyValue('--chart-ollama-fill').trim(),
+            grid: rootStyles.getPropertyValue('--chart-grid').trim(),
+            surface: rootStyles.getPropertyValue('--chart-surface').trim(),
+            text: rootStyles.getPropertyValue('--text').trim(),
+            textMuted: rootStyles.getPropertyValue('--text-muted').trim(),
+            textSubtle: rootStyles.getPropertyValue('--text-subtle').trim(),
+            border: rootStyles.getPropertyValue('--border-strong').trim()
+        };
+
+        const chartLabels = {
+            cpuChart: { title: 'CPU', unit: 'ядра' },
+            ramChart: { title: 'RAM', unit: 'ГБ' },
+            gpuUtilChart: { title: 'GPU', unit: 'GPU' },
+            gpuMemChart: { title: 'GPU RAM', unit: 'ГБ' }
+        };
+
         let systemInfo = {
             total_ram_gb: 0,
             total_gpu_mem_gb: 0,
             cpu_cores: 0,
             total_gpus: 0
         };
-        
+
+        let systemInfoLoaded = false;
         let isConnected = false;
         let connectionErrorCount = 0;
         const maxConnectionErrors = 3;
         let lastSuccessfulUpdate = null;
-        let updateTimer = null;
+        let pollInFlight = false;
+        let modelLoadInFlight = false;
 
-        document.getElementById('interval').textContent = `${updateInterval / 1000} сек`;
+        function formatDecimal(value, digits = 1) {
+            const number = Number(value);
+            if (!Number.isFinite(number)) return '…';
+            return number.toLocaleString('ru-RU', {
+                minimumFractionDigits: digits,
+                maximumFractionDigits: digits
+            });
+        }
+
+        function formatBytes(bytes) {
+            const number = Number(bytes) || 0;
+            if (number >= 1024 ** 3) return `${formatDecimal(number / 1024 ** 3, 1)} ГБ`;
+            if (number >= 1024 ** 2) return `${formatDecimal(number / 1024 ** 2, 0)} МБ`;
+            if (number > 0) return `${formatDecimal(number / 1024, 0)} КБ`;
+            return '0 МБ';
+        }
+
+        function modelWord(count) {
+            const mod10 = count % 10;
+            const mod100 = count % 100;
+            if (mod10 === 1 && mod100 !== 11) return 'модель';
+            if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'модели';
+            return 'моделей';
+        }
+
+        document.getElementById('interval').textContent = `${formatDecimal(updateInterval / 1000, 0)} сек`;
         document.getElementById('duration').textContent = `{{ retention_label }}`;
+
+        let lastStatus = null;
 
         function updateStatusElement(status, message = '') {
             const element = document.getElementById('lastUpdate');
             element.classList.remove('status-connecting', 'status-connected', 'status-error');
-            switch(status) {
-                case 'connecting':
-                    element.classList.add('status-connecting');
-                    element.textContent = message || 'Подключение...';
-                    break;
-                case 'connected':
-                    element.classList.add('status-connected');
-                    element.textContent = message;
-                    break;
-                case 'error':
-                    element.classList.add('status-error');
-                    element.textContent = message || 'Нет соединения';
-                    break;
+            if (status === 'connected') {
+                element.classList.add('status-connected');
+            } else if (status === 'error') {
+                element.classList.add('status-error');
+            } else {
+                element.classList.add('status-connecting');
+            }
+            element.textContent = message || (status === 'connecting' ? 'Подключение…' : '');
+
+            if (status !== lastStatus) {
+                const announcer = document.getElementById('connectionAnnouncer');
+                if (announcer) {
+                    if (status === 'error') {
+                        announcer.textContent = message || 'Сервер недоступен';
+                    } else if (status === 'connected' && lastStatus === 'error') {
+                        announcer.textContent = 'Соединение восстановлено';
+                    } else if (status === 'connecting' && lastStatus === null) {
+                        announcer.textContent = 'Подключение к серверу';
+                    }
+                }
+                lastStatus = status;
             }
         }
 
         function updateLastUpdateTime(timestamp = null) {
             if (timestamp) {
                 const time = new Date(timestamp);
-                const timeStr = time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                const timeStr = time.toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit'
+                });
                 updateStatusElement('connected', timeStr);
                 lastSuccessfulUpdate = timestamp;
             } else if (isConnected && lastSuccessfulUpdate) {
                 const time = new Date(lastSuccessfulUpdate);
-                const timeStr = time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                const timeStr = time.toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit'
+                });
                 updateStatusElement('connected', timeStr);
             }
         }
 
         function rightAxisLabel(chartId, totalResource) {
-            switch(chartId) {
+            switch (chartId) {
                 case 'cpuChart': return `Ядра (всего ${totalResource})`;
-                case 'ramChart': return `GB (всего ${totalResource.toFixed(1)})`;
+                case 'ramChart': return `ГБ (всего ${formatDecimal(totalResource, 1)})`;
                 case 'gpuUtilChart': return `GPU (всего ${totalResource})`;
-                case 'gpuMemChart': return `GB (всего ${totalResource.toFixed(1)})`;
+                case 'gpuMemChart': return `ГБ (всего ${formatDecimal(totalResource, 1)})`;
                 default: return '';
             }
         }
 
         function rightTickLabel(chartId, value) {
-            switch(chartId) {
-                case 'cpuChart': return value % 1 === 0 ? `${value}` : '';
-                case 'ramChart': return value % 1 === 0 ? `${value}` : `${value.toFixed(1)}`;
-                case 'gpuUtilChart': return value % 1 === 0 ? `${value}` : '';
-                case 'gpuMemChart': return value % 1 === 0 ? `${value}` : `${value.toFixed(1)}`;
-                default: return `${value}`;
+            if (chartId === 'cpuChart' || chartId === 'gpuUtilChart') {
+                const rounded = Math.round(value);
+                return Math.abs(value - rounded) < 0.05 ? String(rounded) : formatDecimal(value, 1);
             }
+            return formatDecimal(value, Math.abs(value - Math.round(value)) < 0.05 ? 0 : 1);
         }
 
         const createChartConfig = (chartId, totalResource) => {
-            const configs = {
-                'cpuChart': { title: 'CPU' },
-                'ramChart': { title: 'RAM' },
-                'gpuUtilChart': { title: 'GPU' },
-                'gpuMemChart': { title: 'GPU RAM' }
-            };
-
-            const config = configs[chartId] || configs['cpuChart'];
             const maxRight = Math.max(1, totalResource);
-            
+
             return {
                 type: 'line',
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    animation: false,
+                    layout: { padding: { top: 2, right: 2, bottom: 0, left: 0 } },
                     scales: {
-                        x: { 
+                        x: {
                             display: false,
-                            grid: { color: 'rgba(148, 163, 184, 0.1)' }
+                            grid: { display: false }
                         },
-                        left: { 
+                        left: {
                             type: 'linear',
                             position: 'left',
                             min: 0,
                             max: 100,
-                            grid: { color: 'rgba(148, 163, 184, 0.1)' },
-                            ticks: { 
-                                color: '#60a5fa',
-                                font: { size: 10 },
+                            grid: { color: chartTheme.grid, drawTicks: false },
+                            border: { display: false },
+                            ticks: {
+                                color: chartTheme.system,
+                                font: { size: 11 },
                                 stepSize: 25,
+                                padding: 4,
                                 callback: (value) => `${value}%`
                             },
                             title: {
                                 display: true,
                                 text: 'Загрузка, %',
-                                color: '#60a5fa',
-                                font: { size: 10 }
+                                color: chartTheme.system,
+                                font: { size: 11 }
                             }
                         },
                         right: {
@@ -755,90 +1182,62 @@
                             position: 'right',
                             min: 0,
                             max: maxRight,
-                            grid: { drawOnChartArea: false },
-                            ticks: { 
-                                color: '#94a3b8',
-                                font: { size: 10 },
+                            grid: { drawOnChartArea: false, drawTicks: false },
+                            border: { display: false },
+                            ticks: {
+                                color: chartTheme.textSubtle,
+                                font: { size: 11 },
                                 stepSize: Math.max(1, maxRight / 4),
+                                padding: 4,
                                 callback: (value) => rightTickLabel(chartId, value)
                             },
                             title: {
                                 display: true,
                                 text: rightAxisLabel(chartId, totalResource),
-                                color: '#94a3b8',
-                                font: { size: 10 }
+                                color: chartTheme.textSubtle,
+                                font: { size: 11 }
                             }
                         }
                     },
                     plugins: {
                         legend: { display: false },
-                        tooltip: { 
-                            mode: 'index', 
+                        tooltip: {
+                            mode: 'index',
                             intersect: false,
-                            backgroundColor: 'rgba(15, 23, 42, 0.95)',
-                            titleColor: '#f8fafc',
-                            bodyColor: '#e2e8f0',
-                            borderColor: '#3b82f6',
+                            backgroundColor: chartTheme.surface,
+                            titleColor: chartTheme.text,
+                            bodyColor: chartTheme.text,
+                            borderColor: chartTheme.border,
                             borderWidth: 1,
+                            padding: 8,
                             callbacks: {
                                 label: function(context) {
-                                    let label = context.dataset.label || '';
-                                    if (label) label += ': ';
+                                    const label = context.dataset.label || '';
                                     const pct = context.parsed.y;
                                     const abs = totalResource > 0 ? (pct * totalResource / 100) : 0;
-                                    switch(chartId) {
-                                        case 'cpuChart':
-                                            label += `${pct.toFixed(1)}% (${abs.toFixed(1)} ядер)`;
-                                            break;
-                                        case 'ramChart':
-                                            label += `${pct.toFixed(1)}% (${abs.toFixed(1)} GB)`;
-                                            break;
-                                        case 'gpuUtilChart':
-                                            label += `${pct.toFixed(1)}% (${abs.toFixed(1)} GPU)`;
-                                            break;
-                                        case 'gpuMemChart':
-                                            label += `${pct.toFixed(1)}% (${abs.toFixed(1)} GB)`;
-                                            break;
-                                        default:
-                                            label += `${pct.toFixed(1)}%`;
-                                    }
-                                    return label;
+                                    const meta = chartLabels[chartId] || { unit: '' };
+                                    return `${label}: ${formatDecimal(pct, 1)}% (${formatDecimal(abs, 1)} ${meta.unit})`;
                                 }
                             }
                         }
                     },
-                    animation: { duration: 0 },
+                    interaction: { intersect: false, mode: 'index' },
                     elements: {
-                        point: { radius: 0, hoverRadius: 4 },
+                        point: { radius: 0, hoverRadius: 4, hoverBorderWidth: 2 },
                         line: { tension: 0.4, borderWidth: 2 }
-                    },
-                    interaction: {
-                        intersect: false,
-                        mode: 'index'
                     }
                 }
             };
         };
 
         const charts = {};
-        let metricsHistory = {
-            timestamps: [],
-            system: { cpu: [], ram_percent: [], ram_gb: [], gpu_util: [], gpu_mem: [] },
-            ollama: { cpu: [], ram_percent: [], ram_gb: [], gpu_util: [], gpu_mem: [] }
-        };
 
         function showChart(chartId, show) {
             const canvas = document.getElementById(chartId);
             const noData = document.getElementById(chartId.replace('Chart', 'NoData'));
-            if (canvas && noData) {
-                if (show) {
-                    canvas.style.display = 'block';
-                    noData.style.display = 'none';
-                } else {
-                    canvas.style.display = 'none';
-                    noData.style.display = 'block';
-                }
-            }
+            if (!canvas || !noData) return;
+            canvas.style.display = show ? 'block' : 'none';
+            noData.style.display = show ? 'none' : 'flex';
         }
 
         function initChart(chartId) {
@@ -849,27 +1248,33 @@
                     labels: [],
                     datasets: [
                         {
-                            label: 'Ollama',
-                            data: [],
-                            borderColor: '#f472b6',
-                            backgroundColor: 'rgba(244, 114, 182, 0.1)',
-                            fill: true,
-                            tension: 0.4,
-                            borderWidth: 3,
-                            pointRadius: 0,
-                            pointHoverRadius: 4,
-                            yAxisID: 'left'
-                        },
-                        {
                             label: 'Система',
                             data: [],
-                            borderColor: '#60a5fa',
-                            backgroundColor: 'rgba(96, 165, 250, 0.05)',
-                            fill: true,
-                            tension: 0.4,
+                            borderColor: chartTheme.system,
+                            backgroundColor: chartTheme.systemFill,
+                            fill: 'origin',
+                            order: 1,
                             borderWidth: 2,
                             pointRadius: 0,
                             pointHoverRadius: 4,
+                            pointHoverBackgroundColor: chartTheme.system,
+                            pointHoverBorderColor: chartTheme.surface,
+                            pointHoverBorderWidth: 2,
+                            yAxisID: 'left'
+                        },
+                        {
+                            label: 'Ollama',
+                            data: [],
+                            borderColor: chartTheme.ollama,
+                            backgroundColor: chartTheme.ollamaFill,
+                            fill: 'origin',
+                            order: 0,
+                            borderWidth: 3,
+                            pointRadius: 0,
+                            pointHoverRadius: 4,
+                            pointHoverBackgroundColor: chartTheme.ollama,
+                            pointHoverBorderColor: chartTheme.surface,
+                            pointHoverBorderWidth: 2,
                             yAxisID: 'left'
                         }
                     ]
@@ -886,21 +1291,23 @@
                 showChart(chartId, false);
                 return;
             }
-            
+
             showChart(chartId, true);
 
             const startIdx = Math.max(0, timestamps.length - maxPoints);
-            
             chart.data.labels = timestamps.slice(startIdx).map(ts => {
                 const date = new Date(ts);
-                return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                return date.toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit'
+                });
             });
-            
-            chart.data.datasets[0].data = ollamaData.slice(startIdx);
-            chart.data.datasets[1].data = systemData.slice(startIdx);
-            
+            chart.data.datasets[0].data = systemData.slice(startIdx);
+            chart.data.datasets[1].data = ollamaData.slice(startIdx);
+
             let totalResource = 0;
-            switch(chartId) {
+            switch (chartId) {
                 case 'cpuChart':
                     totalResource = systemInfo.cpu_cores;
                     break;
@@ -914,298 +1321,354 @@
                     totalResource = systemInfo.total_gpu_mem_gb;
                     break;
             }
-            
-            const config = createChartConfig(chartId, totalResource);
-            chart.options.scales = config.options.scales;
-            
-            chart.update();
 
-            const systemLen = systemData.length;
-            const ollamaLen = ollamaData.length;
-            const lastSystem = systemLen > 0 ? systemData[systemLen - 1] : 0;
-            const lastOllama = ollamaLen > 0 ? ollamaData[ollamaLen - 1] : 0;
+            chart.options.scales = createChartConfig(chartId, totalResource).options.scales;
+            chart.update('none');
 
-            switch(chartId) {
+            const lastSystem = systemData[systemData.length - 1] ?? 0;
+            const lastOllama = ollamaData[ollamaData.length - 1] ?? 0;
+            const canvas = document.getElementById(chartId);
+            if (canvas) {
+                const meta = chartLabels[chartId];
+                canvas.setAttribute(
+                    'aria-label',
+                    `${meta.title}: система ${formatDecimal(lastSystem, 1)}%, Ollama ${formatDecimal(lastOllama, 1)}%`
+                );
+            }
+
+            switch (chartId) {
                 case 'cpuChart':
-                    document.getElementById('cpuSystemPercent').textContent = `${lastSystem.toFixed(1)}%`;
-                    document.getElementById('cpuOllamaPercent').textContent = `${lastOllama.toFixed(1)}%`;
-                    const sysCores = totalResource > 0 ? (lastSystem * totalResource / 100) : 0;
-                    const ollCores = totalResource > 0 ? (lastOllama * totalResource / 100) : 0;
-                    document.getElementById('cpuSystemCores').textContent = `${sysCores.toFixed(1)} ядер`;
-                    document.getElementById('cpuOllamaCores').textContent = `${ollCores.toFixed(1)} ядер`;
+                    document.getElementById('cpuSystemPercent').textContent = `${formatDecimal(lastSystem, 1)}%`;
+                    document.getElementById('cpuOllamaPercent').textContent = `${formatDecimal(lastOllama, 1)}%`;
+                    document.getElementById('cpuSystemCores').textContent = totalResource > 0 ? `${formatDecimal(lastSystem * totalResource / 100, 1)} ядра` : '…';
+                    document.getElementById('cpuOllamaCores').textContent = totalResource > 0 ? `${formatDecimal(lastOllama * totalResource / 100, 1)} ядра` : '…';
                     break;
                 case 'ramChart':
-                    document.getElementById('ramSystemPercent').textContent = `${lastSystem.toFixed(1)}%`;
-                    document.getElementById('ramOllamaPercent').textContent = `${lastOllama.toFixed(1)}%`;
-                    const sysRam = totalResource > 0 ? (lastSystem * totalResource / 100) : 0;
-                    const ollRam = totalResource > 0 ? (lastOllama * totalResource / 100) : 0;
-                    document.getElementById('ramSystemValue').textContent = `${sysRam.toFixed(1)} GB`;
-                    document.getElementById('ramOllamaValue').textContent = `${ollRam.toFixed(1)} GB`;
+                    document.getElementById('ramSystemPercent').textContent = `${formatDecimal(lastSystem, 1)}%`;
+                    document.getElementById('ramOllamaPercent').textContent = `${formatDecimal(lastOllama, 1)}%`;
+                    document.getElementById('ramSystemValue').textContent = totalResource > 0 ? `${formatDecimal(lastSystem * totalResource / 100, 1)} ГБ` : '…';
+                    document.getElementById('ramOllamaValue').textContent = totalResource > 0 ? `${formatDecimal(lastOllama * totalResource / 100, 1)} ГБ` : '…';
                     break;
                 case 'gpuUtilChart':
-                    document.getElementById('gpuUtilSystemPercent').textContent = `${lastSystem.toFixed(1)}%`;
-                    document.getElementById('gpuUtilOllamaPercent').textContent = `${lastOllama.toFixed(1)}%`;
-                    const sysGpu = totalResource > 0 ? (lastSystem * totalResource / 100) : 0;
-                    const ollGpu = totalResource > 0 ? (lastOllama * totalResource / 100) : 0;
-                    document.getElementById('gpuUtilSystemValue').textContent = `${sysGpu.toFixed(1)} GPU`;
-                    document.getElementById('gpuUtilOllamaValue').textContent = `${ollGpu.toFixed(1)} GPU`;
+                    document.getElementById('gpuUtilSystemPercent').textContent = `${formatDecimal(lastSystem, 1)}%`;
+                    document.getElementById('gpuUtilOllamaPercent').textContent = `${formatDecimal(lastOllama, 1)}%`;
+                    document.getElementById('gpuUtilSystemValue').textContent = totalResource > 0 ? `${formatDecimal(lastSystem * totalResource / 100, 1)} GPU` : '…';
+                    document.getElementById('gpuUtilOllamaValue').textContent = totalResource > 0 ? `${formatDecimal(lastOllama * totalResource / 100, 1)} GPU` : '…';
                     break;
                 case 'gpuMemChart':
-                    document.getElementById('gpuMemSystemPercent').textContent = `${lastSystem.toFixed(1)}%`;
-                    document.getElementById('gpuMemOllamaPercent').textContent = `${lastOllama.toFixed(1)}%`;
-                    const sysGpuMem = totalResource > 0 ? (lastSystem * totalResource / 100) : 0;
-                    const ollGpuMem = totalResource > 0 ? (lastOllama * totalResource / 100) : 0;
-                    document.getElementById('gpuMemSystemValue').textContent = `${sysGpuMem.toFixed(1)} GB`;
-                    document.getElementById('gpuMemOllamaValue').textContent = `${ollGpuMem.toFixed(1)} GB`;
+                    document.getElementById('gpuMemSystemPercent').textContent = `${formatDecimal(lastSystem, 1)}%`;
+                    document.getElementById('gpuMemOllamaPercent').textContent = `${formatDecimal(lastOllama, 1)}%`;
+                    document.getElementById('gpuMemSystemValue').textContent = totalResource > 0 ? `${formatDecimal(lastSystem * totalResource / 100, 1)} ГБ` : '…';
+                    document.getElementById('gpuMemOllamaValue').textContent = totalResource > 0 ? `${formatDecimal(lastOllama * totalResource / 100, 1)} ГБ` : '…';
                     break;
             }
         }
 
+        function showNoDataForAllCharts(message = 'Ожидание данных') {
+            ['cpuChart', 'ramChart', 'gpuUtilChart', 'gpuMemChart'].forEach(chartId => {
+                const noData = document.getElementById(chartId.replace('Chart', 'NoData'));
+                if (noData) noData.textContent = message;
+                showChart(chartId, false);
+            });
+        }
+
         async function fetchSystemInfo() {
             try {
-                const response = await fetch('/api/system-info', { signal: AbortSignal.timeout(5000) });
-                if (!response.ok) throw new Error('Network response was not ok');
+                const response = await fetch('/api/system-info', {
+                    signal: AbortSignal.timeout(5000),
+                    cache: 'no-store'
+                });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 const data = await response.json();
-                if (data.success) {
-                    systemInfo = {
-                        total_ram_gb: data.total_ram_gb,
-                        total_gpu_mem_gb: data.total_gpu_mem_gb,
-                        cpu_cores: data.cpu_cores,
-                        total_gpus: data.total_gpus
-                    };
-                    console.log('System info loaded:', systemInfo);
-                    connectionErrorCount = 0;
-                    return true;
-                }
+                if (!data.success) throw new Error('Не удалось получить информацию о системе');
+                systemInfo = {
+                    total_ram_gb: data.total_ram_gb,
+                    total_gpu_mem_gb: data.total_gpu_mem_gb,
+                    cpu_cores: data.cpu_cores,
+                    total_gpus: data.total_gpus
+                };
+                systemInfoLoaded = true;
+                return true;
             } catch (error) {
                 console.error('Ошибка загрузки информации о системе:', error);
-                connectionErrorCount++;
-                updateStatusElement('error', 'Сервер недоступен');
+                systemInfoLoaded = false;
                 return false;
             }
         }
 
         async function fetchMetrics() {
             try {
-                const response = await fetch('/api/metrics', { signal: AbortSignal.timeout(5000) });
-                if (!response.ok) throw new Error('Network response was not ok');
+                const response = await fetch('/api/metrics', {
+                    signal: AbortSignal.timeout(5000),
+                    cache: 'no-store'
+                });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 const data = await response.json();
-                
-                if (data.system.cpu && data.ollama.cpu && data.timestamps.length > 0) {
-                    metricsHistory.timestamps = data.timestamps;
-                    metricsHistory.system.cpu = data.system.cpu;
-                    metricsHistory.ollama.cpu = data.ollama.cpu;
-                    metricsHistory.system.ram_percent = data.system.ram_percent;
-                    metricsHistory.ollama.ram_percent = data.ollama.ram_percent;
-                    metricsHistory.system.gpu_util = data.system.gpu_util;
-                    metricsHistory.ollama.gpu_util = data.ollama.gpu_util;
-                    metricsHistory.system.gpu_mem = data.system.gpu_mem;
-                    metricsHistory.ollama.gpu_mem = data.ollama.gpu_mem;
 
-                    // Передаём проценты напрямую (100% = все ресурсы)
+                if (data.system?.cpu?.length && data.ollama?.cpu?.length && data.timestamps?.length) {
                     updateChart('cpuChart', data.timestamps, data.system.cpu, data.ollama.cpu);
                     updateChart('ramChart', data.timestamps, data.system.ram_percent, data.ollama.ram_percent);
                     updateChart('gpuUtilChart', data.timestamps, data.system.gpu_util, data.ollama.gpu_util);
                     updateChart('gpuMemChart', data.timestamps, data.system.gpu_mem, data.ollama.gpu_mem);
-                    
+
                     const latestTimestamp = data.timestamps[data.timestamps.length - 1];
                     updateLastUpdateTime(latestTimestamp);
-                    
+
                     isConnected = true;
                     connectionErrorCount = 0;
                     return true;
-                } else {
-                    ['cpuChart', 'ramChart', 'gpuUtilChart', 'gpuMemChart'].forEach(chartId => {
-                        showChart(chartId, false);
-                    });
-                    updateStatusElement('error', 'Нет данных');
-                    return false;
                 }
+
+                showNoDataForAllCharts('Нет данных');
+                updateStatusElement('error', 'Нет данных');
+                return false;
             } catch (error) {
                 console.error('Ошибка загрузки метрик:', error);
                 connectionErrorCount++;
-                
+
                 if (connectionErrorCount >= maxConnectionErrors) {
                     isConnected = false;
                     updateStatusElement('error', 'Сервер недоступен');
-                    ['cpuChart', 'ramChart', 'gpuUtilChart', 'gpuMemChart'].forEach(chartId => {
-                        showChart(chartId, false);
-                    });
-                    if (updateTimer) {
-                        clearInterval(updateTimer);
-                        updateTimer = null;
-                    }
+                    showNoDataForAllCharts('Сервер недоступен');
+                } else if (!isConnected) {
+                    updateStatusElement('connecting', 'Подключение…');
                 }
                 return false;
             }
         }
 
-        ['cpuChart', 'ramChart', 'gpuUtilChart', 'gpuMemChart'].forEach(initChart);
-
-        async function init() {
-            updateStatusElement('connecting', 'Подключение...');
-            const systemInfoLoaded = await fetchSystemInfo();
-            
-            if (systemInfoLoaded) {
-                isConnected = true;
+        async function pollMetrics() {
+            if (pollInFlight) return;
+            pollInFlight = true;
+            try {
+                if (!systemInfoLoaded) {
+                    await fetchSystemInfo();
+                }
                 await fetchMetrics();
-                
-                updateTimer = setInterval(async () => {
-                    await fetchMetrics();
-                }, updateInterval);
-            } else {
-                isConnected = false;
+            } finally {
+                pollInFlight = false;
             }
         }
 
-        async function loadModels() {
+        function renderModelListMessage(text) {
+            const listEl = document.getElementById('modelList');
+            const empty = document.createElement('div');
+            empty.className = 'model-empty';
+            empty.textContent = text;
+            listEl.replaceChildren(empty);
+        }
+
+        function createModelItem(model) {
+            const isLoading = model.status === 'loading';
+            const item = document.createElement('div');
+            item.className = 'model-item';
+
+            const info = document.createElement('div');
+            info.className = 'model-info';
+
+            const nameRow = document.createElement('div');
+            nameRow.className = 'model-name';
+
+            if (isLoading) {
+                const spinner = document.createElement('span');
+                spinner.className = 'loading-spinner';
+                spinner.setAttribute('aria-hidden', 'true');
+                nameRow.appendChild(spinner);
+            }
+
+            const nameText = document.createElement('span');
+            nameText.className = 'model-name-text';
+            nameText.textContent = model.name;
+            nameRow.appendChild(nameText);
+
+            if (isLoading) {
+                const badge = document.createElement('span');
+                badge.className = 'loading-badge';
+                badge.textContent = 'загружается…';
+                nameRow.appendChild(badge);
+            }
+
+            const details = document.createElement('div');
+            details.className = 'model-details';
+            if (isLoading) {
+                details.textContent = 'Загрузка в память GPU';
+            } else {
+                const detailParts = [formatBytes(model.size)];
+                if (model.parameter_size) detailParts.push(model.parameter_size);
+                if (model.quantization) detailParts.push(model.quantization);
+                details.textContent = detailParts.join(' · ');
+            }
+
+            info.append(nameRow, details);
+
+            const button = document.createElement('button');
+            button.type = 'button';
+            if (isLoading) {
+                button.className = 'btn btn-cancel';
+                button.textContent = 'Отменить';
+                button.setAttribute('aria-label', `Отменить загрузку модели ${model.name}`);
+                button.addEventListener('click', cancelLoading);
+            } else {
+                button.className = 'btn btn-danger';
+                button.textContent = 'Выгрузить';
+                button.setAttribute('aria-label', `Выгрузить модель ${model.name}`);
+                button.addEventListener('click', () => unloadModel(model.name));
+            }
+
+            item.append(info, button);
+            return item;
+        }
+
+        async function loadModels({ silent = false } = {}) {
+            if (modelLoadInFlight) return;
+            modelLoadInFlight = true;
+
             const listEl = document.getElementById('modelList');
             const statusEl = document.getElementById('modelStatus');
             const refreshBtn = document.getElementById('refreshModelsBtn');
             const unloadAllBtn = document.getElementById('unloadAllBtn');
-            
-            refreshBtn.disabled = true;
-            statusEl.textContent = 'Загрузка...';
-            statusEl.className = 'model-status';
-            
+
+            if (!silent) {
+                refreshBtn.disabled = true;
+                statusEl.className = 'model-status';
+                statusEl.textContent = 'Загрузка…';
+            }
+            listEl.setAttribute('aria-busy', 'true');
+
             try {
-                const resp = await fetch('/api/ollama/models', { signal: AbortSignal.timeout(5000) });
+                const resp = await fetch('/api/ollama/models', {
+                    signal: AbortSignal.timeout(5000),
+                    cache: 'no-store'
+                });
+                if (!resp.ok) {
+                    let detail = `HTTP ${resp.status}`;
+                    try {
+                        const payload = await resp.json();
+                        if (payload.error) detail = payload.error;
+                    } catch (ignored) {}
+                    throw new Error(detail);
+                }
                 const data = await resp.json();
-                
+
                 if (!data.success) {
-                    listEl.innerHTML = '<div class="model-empty">Ошибка получения списка моделей</div>';
+                    renderModelListMessage('Список моделей недоступен');
                     statusEl.className = 'model-status model-status-error';
-                    statusEl.textContent = data.error || 'Неизвестная ошибка';
+                    statusEl.textContent = `${data.error || 'Ollama не вернула список моделей'}. Нажмите «Обновить».`;
                     unloadAllBtn.disabled = true;
                     return;
                 }
-                if (!data.models || data.models.length === 0) {
-                    listEl.innerHTML = '<div class="model-empty">Нет загруженных моделей</div>';
+
+                const models = Array.isArray(data.models) ? data.models : [];
+                listEl.replaceChildren();
+
+                if (models.length === 0) {
+                    renderModelListMessage('В памяти Ollama нет моделей');
                     statusEl.className = 'model-status model-status-success';
                     statusEl.textContent = 'Модели не загружены';
                     unloadAllBtn.disabled = true;
                     return;
                 }
-                
-                unloadAllBtn.disabled = false;
-                let html = '<div class="model-list">';
-                
+
                 let loadedCount = 0;
                 let loadingCount = 0;
-                
-                data.models.forEach(m => {
-                    const isL = m.status === 'loading';
-                    if (isL) loadingCount++; else loadedCount++;
-                    
-                    const size = m.size_formatted || 
-                        (m.size > 1073741824 ? `${(m.size / 1073741824).toFixed(1)} GB` :
-                         m.size > 1048576 ? `${(m.size / 1048576).toFixed(0)} MB` :
-                         `${(m.size / 1024).toFixed(0)} KB`);
-                    const details = [m.parameter_size, m.quantization].filter(Boolean).join(' / ');
-                    
-                    html += '<div class="model-item' + (isL ? ' model-loading' : '') + '">';
-                    html += '<div class="model-info">';
-                    html += '<div class="model-name">';
-                    if (isL) html += '<span class="loading-spinner"></span> ';
-                    html += m.name;
-                    if (isL) html += ' <span class="loading-badge">⏳ загружается...</span>';
-                    html += '</div>';
-                    html += '<div class="model-details">' + (isL ? 'Загрузка в GPU память' : size + (details ? ' &middot; ' + details : '')) + '</div>';
-                    html += '</div>';
-                    if (isL) {
-                        html += '<button class="btn btn-cancel" onclick="cancelLoading()">Отменить</button>';
-                    } else {
-                        html += '<button class="btn btn-unload" onclick="unloadModel(\'' + m.name.replace(/'/g, "\\'") + '\')">Выгрузить</button>';
-                    }
-                    html += '</div>';
+                models.forEach(model => {
+                    if (model.status === 'loading') loadingCount++;
+                    else loadedCount++;
+                    listEl.appendChild(createModelItem(model));
                 });
-                
-                html += '</div>';
-                listEl.innerHTML = html;
-                
-                const memTotal = data.models.filter(m => m.status !== 'loading').reduce((s, m) => s + m.size, 0);
-                const memStr = memTotal > 1073741824 ? `${(memTotal / 1073741824).toFixed(1)} GB` :
-                               memTotal > 1048576 ? `${(memTotal / 1048576).toFixed(0)} MB` :
-                               `${(memTotal / 1024).toFixed(0)} KB`;
-                statusEl.className = 'model-status model-status-success';
+
+                const memTotal = models
+                    .filter(model => model.status !== 'loading')
+                    .reduce((sum, model) => sum + (Number(model.size) || 0), 0);
                 const parts = [];
-                if (loadedCount > 0) parts.push(loadedCount + ' моделей (' + memStr + ')');
-                if (loadingCount > 0) parts.push(loadingCount + ' загружается');
-                statusEl.textContent = parts.join(', ');
-            } catch (e) {
-                listEl.innerHTML = '<div class="model-empty">Ошибка загрузки списка моделей</div>';
+                if (loadedCount > 0) {
+                    parts.push(`${loadedCount} ${modelWord(loadedCount)} (${formatBytes(memTotal)})`);
+                }
+                if (loadingCount > 0) {
+                    parts.push(`загружается: ${loadingCount}`);
+                }
+
+                statusEl.className = 'model-status model-status-success';
+                statusEl.textContent = parts.join(' · ');
+                unloadAllBtn.disabled = false;
+            } catch (error) {
+                renderModelListMessage('Список моделей недоступен');
                 statusEl.className = 'model-status model-status-error';
-                statusEl.textContent = 'Ошибка: ' + e.message;
+                statusEl.textContent = `Не удалось загрузить модели: ${error.message}. Нажмите «Обновить».`;
+                unloadAllBtn.disabled = true;
             } finally {
+                listEl.setAttribute('aria-busy', 'false');
+                modelLoadInFlight = false;
                 refreshBtn.disabled = false;
             }
         }
 
         async function unloadModel(modelName) {
+            if (!window.confirm(`Выгрузить модель ${modelName} из памяти Ollama?`)) return;
             const statusEl = document.getElementById('modelStatus');
             statusEl.className = 'model-status';
-            statusEl.textContent = 'Выгрузка ' + modelName + '...';
-            
+            statusEl.textContent = `Выгрузка модели ${modelName}…`;
+
             try {
                 const resp = await fetch('/api/ollama/unload/' + encodeURIComponent(modelName), {
                     method: 'POST',
                     signal: AbortSignal.timeout(30000)
                 });
                 const data = await resp.json();
-                
+
                 if (data.success) {
                     statusEl.className = 'model-status model-status-success';
-                    statusEl.textContent = '✅ Модель ' + modelName + ' выгружена';
+                    statusEl.textContent = `Модель ${modelName} выгружена`;
                 } else {
                     statusEl.className = 'model-status model-status-error';
-                    statusEl.textContent = '❌ Ошибка: ' + (data.error || 'неизвестная ошибка');
+                    statusEl.textContent = `Ошибка: ${data.error || 'неизвестная ошибка'}`;
                 }
-            } catch (e) {
+            } catch (error) {
                 statusEl.className = 'model-status model-status-error';
-                statusEl.textContent = '❌ Ошибка: ' + e.message;
+                statusEl.textContent = `Ошибка: ${error.message}`;
             }
-            
-            setTimeout(loadModels, 1000);
+
+            setTimeout(() => loadModels({ silent: true }), 1000);
         }
 
         async function unloadAllModels() {
+            if (!window.confirm('Выгрузить все модели из памяти Ollama?')) return;
             const statusEl = document.getElementById('modelStatus');
             const unloadAllBtn = document.getElementById('unloadAllBtn');
             unloadAllBtn.disabled = true;
             statusEl.className = 'model-status';
-            statusEl.textContent = 'Выгрузка всех моделей...';
-            
+            statusEl.textContent = 'Выгрузка всех моделей…';
+
             try {
                 const resp = await fetch('/api/ollama/unload-all', {
                     method: 'POST',
                     signal: AbortSignal.timeout(60000)
                 });
                 const data = await resp.json();
-                
+
                 if (data.success) {
                     const count = data.unloaded.length;
                     const errCount = data.errors.length;
                     statusEl.className = 'model-status model-status-success';
-                    statusEl.textContent = '✅ Выгружено: ' + count + 
-                        (errCount > 0 ? ', ошибок: ' + errCount : '');
+                    statusEl.textContent = `Выгружено: ${count}${errCount > 0 ? `, ошибок: ${errCount}` : ''}`;
                 } else {
                     statusEl.className = 'model-status model-status-error';
-                    statusEl.textContent = '❌ Ошибка: ' + (data.error || 'неизвестная ошибка');
+                    statusEl.textContent = `Ошибка: ${data.error || 'неизвестная ошибка'}`;
+                    unloadAllBtn.disabled = false;
                 }
-            } catch (e) {
+            } catch (error) {
                 statusEl.className = 'model-status model-status-error';
-                statusEl.textContent = '❌ Ошибка: ' + e.message;
-            } finally {
+                statusEl.textContent = `Ошибка: ${error.message}`;
                 unloadAllBtn.disabled = false;
             }
-            
-            setTimeout(loadModels, 2000);
+
+            setTimeout(() => loadModels({ silent: true }), 2000);
         }
 
         async function cancelLoading() {
             const statusEl = document.getElementById('modelStatus');
             statusEl.className = 'model-status';
-            statusEl.textContent = 'Остановка загрузки...';
+            statusEl.textContent = 'Остановка загрузки…';
 
             try {
                 const resp = await fetch('/api/ollama/cancel-load', {
@@ -1216,26 +1679,35 @@
 
                 if (data.success) {
                     statusEl.className = 'model-status model-status-success';
-                    statusEl.textContent = '✅ Загрузка отменена';
+                    statusEl.textContent = 'Загрузка отменена';
                 } else {
                     statusEl.className = 'model-status model-status-error';
-                    statusEl.textContent = '❌ Ошибка: ' + (data.error || 'неизвестная ошибка');
+                    statusEl.textContent = `Ошибка: ${data.error || 'неизвестная ошибка'}`;
                 }
-            } catch (e) {
+            } catch (error) {
                 statusEl.className = 'model-status model-status-error';
-                statusEl.textContent = '❌ Ошибка: ' + e.message;
+                statusEl.textContent = `Ошибка: ${error.message}`;
             }
 
-            setTimeout(loadModels, 1000);
+            setTimeout(() => loadModels({ silent: true }), 1000);
         }
 
-        // Load models after init with auto-refresh
-        const origInit = init;
-        init = async function() {
-            await origInit();
-            setTimeout(loadModels, 3000);
-            setInterval(loadModels, 30000);
-        };
+        document.getElementById('refreshModelsBtn').addEventListener('click', () => loadModels());
+        document.getElementById('unloadAllBtn').addEventListener('click', unloadAllModels);
+
+        if (typeof Chart !== 'undefined') {
+            Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+            Chart.defaults.color = chartTheme.textSubtle;
+            ['cpuChart', 'ramChart', 'gpuUtilChart', 'gpuMemChart'].forEach(initChart);
+        }
+
+        async function init() {
+            updateStatusElement('connecting', 'Подключение…');
+            await Promise.all([loadModels(), pollMetrics()]);
+            setInterval(pollMetrics, updateInterval);
+            setInterval(() => loadModels({ silent: true }), 30000);
+        }
+
         init();
     </script>
 </body>
