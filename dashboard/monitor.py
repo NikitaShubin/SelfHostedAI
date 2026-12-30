@@ -65,6 +65,9 @@ metrics = {
 gpu_handles: list = []
 gpu_count = 0
 last_cpu_stats = None
+last_ollama_pids: set = set()
+last_gpu_ollama_share: dict = {}
+last_gpu_ollama_mem: dict = {}
 
 
 def init_gpu():
@@ -120,9 +123,10 @@ def get_compute_processes_on_gpu(handle):
     try:
         compute_procs = pynvml.nvmlDeviceGetComputeRunningProcesses(handle)
         for proc in compute_procs:
-            processes[proc.pid] = getattr(proc, "usedGpuMemory", 0)
+            processes[proc.pid] = getattr(proc, "usedGpuMemory", 0) or 0
     except Exception as e:
         logger.debug(f"Ошибка получения compute процессов: {e}")
+        return None
     return processes
 
 
@@ -144,6 +148,8 @@ def collect_gpu_metrics():
     100% = полная загрузка всех GPU. База — device utilization NVML, одинаковая
     для обеих линий. Доля Ollama на GPU вычисляется по последним per-process
     SM-семплам; при единственном процессе Ollama получает всю загрузку GPU.
+    Сбой получения per-process семплов (NVML_ERROR_NOT_FOUND во время
+    загрузки/выгрузки модели) не должен обнулять метрики Ollama.
     """
     result = {
         "system_gpu_util": 0,
@@ -161,37 +167,69 @@ def collect_gpu_metrics():
     total_mem_total = 0
     total_ollama_mem = 0
 
-    for handle in gpu_handles:
+    for gpu_index, handle in enumerate(gpu_handles):
         try:
             device_util = pynvml.nvmlDeviceGetUtilizationRates(handle).gpu
-            total_device_util += device_util
-
             mem_info = pynvml.nvmlDeviceGetMemoryInfo(handle)
-            total_mem_used += mem_info.used
-            total_mem_total += mem_info.total
-
-            # Последний семпл на PID для этой GPU (семплы могут идти не по порядку)
-            samples = pynvml.nvmlDeviceGetProcessUtilization(handle, 0)
-            latest = {}
-            for sample in samples:
-                prev = latest.get(sample.pid)
-                if prev is None or sample.timeStamp >= prev[0]:
-                    latest[sample.pid] = (sample.timeStamp, max(0, sample.smUtil))
-
-            total_sm = sum(value[1] for value in latest.values())
-            ollama_sm = sum(max(0, latest[pid][1]) for pid in ollama_pids if pid in latest)
-
-            if total_sm > 0:
-                ollama_share = min(ollama_sm / total_sm, 1.0)
-                total_ollama_device_util += device_util * ollama_share
-
-            if ollama_pids:
-                compute_procs = get_compute_processes_on_gpu(handle)
-                for pid in ollama_pids:
-                    if pid in compute_procs:
-                        total_ollama_mem += compute_procs[pid]
         except Exception as e:
-            logger.debug(f"Ошибка сбора GPU-метрик: {e}")
+            logger.debug(f"Ошибка базовых GPU-метрик {gpu_index}: {e}")
+            continue
+
+        total_device_util += device_util
+        total_mem_used += mem_info.used
+        total_mem_total += mem_info.total
+
+        compute_procs = None
+        gpu_ollama_mem = last_gpu_ollama_mem.get(gpu_index, 0)
+        if ollama_pids:
+            compute_procs = get_compute_processes_on_gpu(handle)
+            if compute_procs is not None:
+                gpu_ollama_pids = {pid for pid in ollama_pids if pid in compute_procs}
+                gpu_ollama_mem = sum(compute_procs[pid] for pid in gpu_ollama_pids)
+                last_gpu_ollama_mem[gpu_index] = gpu_ollama_mem
+            else:
+                gpu_ollama_pids = set(ollama_pids)
+        else:
+            gpu_ollama_pids = set()
+        total_ollama_mem += gpu_ollama_mem
+
+        share = None
+        if compute_procs is not None:
+            try:
+                samples = pynvml.nvmlDeviceGetProcessUtilization(handle, 0)
+                latest = {}
+                for sample in samples:
+                    if sample.pid not in compute_procs:
+                        continue
+                    prev = latest.get(sample.pid)
+                    if prev is None or sample.timeStamp >= prev[0]:
+                        latest[sample.pid] = (sample.timeStamp, max(0, sample.smUtil))
+
+                total_sm = sum(value[1] for value in latest.values())
+                ollama_sm = sum(
+                    max(0, latest[pid][1]) for pid in gpu_ollama_pids if pid in latest
+                )
+                if total_sm > 0:
+                    share = min(ollama_sm / total_sm, 1.0)
+            except Exception as e:
+                logger.debug(f"Ошибка сбора загрузки процессов GPU {gpu_index}: {e}")
+
+        if share is None:
+            if not gpu_ollama_pids:
+                share = 0.0
+            elif compute_procs is None:
+                share = last_gpu_ollama_share.get(gpu_index, 0.0)
+            elif all(pid in ollama_pids for pid in compute_procs):
+                # На GPU нет других compute-процессов — загрузка от Ollama.
+                share = 1.0
+            else:
+                share = last_gpu_ollama_share.get(gpu_index, 0.0)
+                if share <= 0:
+                    total_compute_mem = sum(compute_procs.values())
+                    if total_compute_mem > 0:
+                        share = min(gpu_ollama_mem / total_compute_mem, 1.0)
+        last_gpu_ollama_share[gpu_index] = share
+        total_ollama_device_util += device_util * share
 
     result["system_gpu_util"] = total_device_util / gpu_count
     result["ollama_gpu_util"] = total_ollama_device_util / gpu_count
@@ -203,6 +241,7 @@ def collect_gpu_metrics():
 
 def get_ollama_container_pids():
     """Получить хостовые PID всех процессов контейнера Ollama"""
+    global last_ollama_pids
     try:
         result = subprocess.run(
             [
@@ -219,13 +258,13 @@ def get_ollama_container_pids():
 
         if result.returncode != 0:
             logger.debug("Не удалось получить список процессов Ollama через Docker API")
-            return set()
+            return set(last_ollama_pids)
 
         data = json.loads(result.stdout)
 
         if "Processes" not in data or "Titles" not in data:
             logger.debug("Неправильный формат ответа Docker API")
-            return set()
+            return set(last_ollama_pids)
 
         titles = data["Titles"]
         pid_index = None
@@ -236,7 +275,7 @@ def get_ollama_container_pids():
 
         if pid_index is None:
             logger.warning("PID column not found in docker top output")
-            return set()
+            return set(last_ollama_pids)
 
         pids = set()
         for process in data["Processes"]:
@@ -248,15 +287,18 @@ def get_ollama_container_pids():
                     continue
 
         if pids:
+            last_ollama_pids = set(pids)
             logger.debug(
                 f"Найдено {len(pids)} процессов в контейнере Ollama: {sorted(pids)}"
             )
+        else:
+            last_ollama_pids = set()
 
         return pids
 
     except Exception as e:
         logger.error(f"❌ Ошибка получения PID Ollama: {e}", exc_info=True)
-        return set()
+        return set(last_ollama_pids)
 
 
 def get_ollama_metrics():
