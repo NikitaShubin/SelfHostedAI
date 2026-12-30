@@ -37,9 +37,10 @@ logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 
-UPDATE_INTERVAL = int(os.getenv("UPDATE_INTERVAL", "5"))
-RETENTION_TIME = int(os.getenv("RETENTION_TIME", "3600"))
-BUFFER_SIZE = RETENTION_TIME // UPDATE_INTERVAL
+UPDATE_INTERVAL = max(1, int(os.getenv("UPDATE_INTERVAL", "5")))
+RETENTION_TIME = max(UPDATE_INTERVAL, int(os.getenv("RETENTION_TIME", "3600")))
+# +1 точка, чтобы oldest..newest покрывали ровно RETENTION_TIME секунд
+BUFFER_SIZE = max(2, (RETENTION_TIME + UPDATE_INTERVAL - 1) // UPDATE_INTERVAL + 1)
 
 # Глобальные переменные
 total_system_ram_gb = psutil.virtual_memory().total / (1024**3)
@@ -92,42 +93,21 @@ def init_gpu():
 
 
 def get_system_metrics():
-    """Сбор метрик всей системы"""
+    """Сбор CPU/RAM метрик всей системы"""
     try:
-        cpu = psutil.cpu_percent(interval=1)
+        # interval=None не блокирует цикл: процент считается с прошлого вызова
+        cpu = psutil.cpu_percent(interval=None)
         mem = psutil.virtual_memory()
-
-        gpu_util = 0
-        gpu_mem = 0
-
-        if NVIDIA_AVAILABLE and gpu_handles:
-            total_util = 0
-            total_mem_used = 0
-            total_mem_total = 0
-
-            for handle in gpu_handles:
-                try:
-                    util = pynvml.nvmlDeviceGetUtilizationRates(handle)
-                    total_util += util.gpu
-
-                    mem_info = pynvml.nvmlDeviceGetMemoryInfo(handle)
-                    total_mem_used += mem_info.used
-                    total_mem_total += mem_info.total
-                except Exception as e:
-                    logger.debug(f"Ошибка получения GPU метрик: {e}")
-                    pass
-
-            gpu_util = total_util / gpu_count if gpu_count > 0 else 0
-            gpu_mem = (
-                (total_mem_used / total_mem_total * 100) if total_mem_total > 0 else 0
-            )
+        # Занятая память = недоступная для новых процессов
+        ram_used = max(0, mem.total - mem.available)
+        ram_percent = (ram_used / mem.total * 100) if mem.total > 0 else 0
 
         return {
             "cpu": cpu,
-            "ram_percent": mem.percent,
-            "ram_gb": mem.used / (1024**3),
-            "gpu_util": gpu_util,
-            "gpu_mem": gpu_mem,
+            "ram_percent": ram_percent,
+            "ram_gb": ram_used / (1024**3),
+            "gpu_util": 0,
+            "gpu_mem": 0,
         }
     except Exception as e:
         logger.error(f"❌ Ошибка сбора системных метрик: {e}", exc_info=True)
@@ -158,42 +138,67 @@ def get_graphics_processes_on_gpu(handle):
     return processes
 
 
-def get_per_process_gpu_utilization():
-    """Получить per-process SM utilization для всех GPU.
-    
-    Возвращает {pid: {gpu_id: sm_util_percent}}
-    Всегда получает последние доступные семплы (lastTimeStamp=0).
+def collect_gpu_metrics():
+    """Единый замер GPU-метрик системы и Ollama.
+
+    100% = полная загрузка всех GPU. База — device utilization NVML, одинаковая
+    для обеих линий. Доля Ollama на GPU вычисляется по последним per-process
+    SM-семплам; при единственном процессе Ollama получает всю загрузку GPU.
     """
-    proc_util: dict[int, dict[int, int]] = {}
-    for gpu_id, handle in enumerate(gpu_handles):
+    result = {
+        "system_gpu_util": 0,
+        "system_gpu_mem": 0,
+        "ollama_gpu_util": 0,
+        "ollama_gpu_mem": 0,
+    }
+    if not (NVIDIA_AVAILABLE and gpu_handles and gpu_count > 0):
+        return result
+
+    ollama_pids = get_ollama_container_pids()
+    total_device_util = 0.0
+    total_ollama_device_util = 0.0
+    total_mem_used = 0
+    total_mem_total = 0
+    total_ollama_mem = 0
+
+    for handle in gpu_handles:
         try:
+            device_util = pynvml.nvmlDeviceGetUtilizationRates(handle).gpu
+            total_device_util += device_util
+
+            mem_info = pynvml.nvmlDeviceGetMemoryInfo(handle)
+            total_mem_used += mem_info.used
+            total_mem_total += mem_info.total
+
+            # Последний семпл на PID для этой GPU (семплы могут идти не по порядку)
             samples = pynvml.nvmlDeviceGetProcessUtilization(handle, 0)
+            latest = {}
             for sample in samples:
-                pid = sample.pid
-                if pid not in proc_util:
-                    proc_util[pid] = {}
-                proc_util[pid][gpu_id] = sample.smUtil
+                prev = latest.get(sample.pid)
+                if prev is None or sample.timeStamp >= prev[0]:
+                    latest[sample.pid] = (sample.timeStamp, max(0, sample.smUtil))
+
+            total_sm = sum(value[1] for value in latest.values())
+            ollama_sm = sum(max(0, latest[pid][1]) for pid in ollama_pids if pid in latest)
+
+            if total_sm > 0:
+                ollama_share = min(ollama_sm / total_sm, 1.0)
+                total_ollama_device_util += device_util * ollama_share
+
+            if ollama_pids:
+                compute_procs = get_compute_processes_on_gpu(handle)
+                for pid in ollama_pids:
+                    if pid in compute_procs:
+                        total_ollama_mem += compute_procs[pid]
         except Exception as e:
-            logger.debug(f"Ошибка per-process utilization на GPU {gpu_id}: {e}")
-    return proc_util
+            logger.debug(f"Ошибка сбора GPU-метрик: {e}")
 
-
-def compute_ollama_gpu_from_per_process(per_process_util, ollama_pids):
-    """Вычислить Ollama GPU utilization из per-process данных NVML.
-    
-    Использует те же самые данные, что и system — гарантирует ollama <= system.
-    """
-    if gpu_count == 0 or not ollama_pids:
-        return 0
-    total_ollama_sm = 0
-    for gpu_id in range(gpu_count):
-        ollama_sm_sum = 0
-        for pid in ollama_pids:
-            proc = per_process_util.get(pid, {})
-            if gpu_id in proc:
-                ollama_sm_sum += proc[gpu_id]
-        total_ollama_sm += min(ollama_sm_sum, 100)
-    return total_ollama_sm / gpu_count
+    result["system_gpu_util"] = total_device_util / gpu_count
+    result["ollama_gpu_util"] = total_ollama_device_util / gpu_count
+    if total_mem_total > 0:
+        result["system_gpu_mem"] = total_mem_used / total_mem_total * 100
+        result["ollama_gpu_mem"] = total_ollama_mem / total_mem_total * 100
+    return result
 
 
 def get_ollama_container_pids():
@@ -255,62 +260,10 @@ def get_ollama_container_pids():
 
 
 def get_ollama_metrics():
-    """Сбор метрик контейнера Ollama"""
+    """Сбор CPU/RAM метрик контейнера Ollama"""
     global last_cpu_stats
 
     try:
-        # GPU метрики — замеряем ПЕРВЫМИ, до любых блокирующих вызовов
-        gpu_util = 0
-        gpu_mem_percent = 0
-
-        if NVIDIA_AVAILABLE and gpu_handles:
-            ollama_pids = get_ollama_container_pids()
-
-            if ollama_pids:
-                total_mem_total = 0
-                for handle in gpu_handles:
-                    try:
-                        mem_info = pynvml.nvmlDeviceGetMemoryInfo(handle)
-                        total_mem_total += mem_info.total
-                    except Exception:
-                        pass
-
-                total_ollama_gpu_mem_bytes = 0
-                for handle in gpu_handles:
-                    try:
-                        gpu_processes = get_compute_processes_on_gpu(handle)
-                        for pid in ollama_pids:
-                            if pid in gpu_processes:
-                                total_ollama_gpu_mem_bytes += gpu_processes[pid]
-                    except Exception as e:
-                        logger.debug(f"Ошибка получения GPU процессов: {e}")
-                        pass
-
-                gpu_mem_percent = (
-                    (total_ollama_gpu_mem_bytes / total_mem_total * 100)
-                    if total_mem_total > 0
-                    else 0
-                )
-
-                if gpu_count > 0:
-                    per_process_util = get_per_process_gpu_utilization()
-                    total_ollama_sm = 0
-                    for gpu_id in range(gpu_count):
-                        ollama_sm_sum = 0
-                        for pid in ollama_pids:
-                            proc = per_process_util.get(pid, {})
-                            if gpu_id in proc:
-                                ollama_sm_sum += proc[gpu_id]
-                        total_ollama_sm += min(ollama_sm_sum, 100)
-                    gpu_util = total_ollama_sm / gpu_count
-                    if gpu_util > 0:
-                        logger.debug(
-                            f"✅ Ollama GPU util: {gpu_util:.1f}% "
-                            f"(SM capped avg across {gpu_count} GPUs)"
-                        )
-                else:
-                    gpu_util = 0
-
         # Получаем основные stats через Docker API
         result = subprocess.run(
             [
@@ -331,33 +284,34 @@ def get_ollama_metrics():
                 "cpu": 0,
                 "ram_percent": 0,
                 "ram_gb": 0,
-                "gpu_util": round(gpu_util, 2),
-                "gpu_mem": round(gpu_mem_percent, 2),
+                "gpu_util": 0,
+                "gpu_mem": 0,
             }
 
         stats = json.loads(result.stdout)
 
-        # CPU расчет через delta (0-100%, где 100% = все ядра)
+        # CPU расчет через delta (0-100%, где 100% = все ядра).
+        # API с one-shot=true возвращает precpu_stats с нулями, поэтому
+        # сравниваем cpu_stats с сохранённым предыдущим cpu_stats.
         cpu_percent = 0
-        if last_cpu_stats is None:
-            last_cpu_stats = stats
-        else:
+        cpu_stats = stats.get("cpu_stats") or {}
+        cpu_usage = cpu_stats.get("cpu_usage") or {}
+        current_cpu = cpu_usage.get("total_usage")
+        current_system = cpu_stats.get("system_cpu_usage")
+        if last_cpu_stats is not None and current_cpu is not None and current_system is not None:
             try:
-                cpu_delta = (
-                    stats["cpu_stats"]["cpu_usage"]["total_usage"]
-                    - last_cpu_stats["precpu_stats"]["cpu_usage"]["total_usage"]
-                )
-                system_delta = (
-                    stats["cpu_stats"]["system_cpu_usage"]
-                    - last_cpu_stats["precpu_stats"]["system_cpu_usage"]
-                )
-                if system_delta > 0:
-                    cpu_percent = (cpu_delta / system_delta) * 100
+                prev_cpu_stats = last_cpu_stats.get("cpu_stats") or {}
+                prev_usage = prev_cpu_stats.get("cpu_usage") or {}
+                prev_cpu = prev_usage.get("total_usage")
+                prev_system = prev_cpu_stats.get("system_cpu_usage")
+                if prev_cpu is not None and prev_system is not None:
+                    cpu_delta = float(current_cpu) - float(prev_cpu)
+                    system_delta = float(current_system) - float(prev_system)
+                    if cpu_delta >= 0 and system_delta > 0:
+                        cpu_percent = (cpu_delta / system_delta) * 100
             except Exception as e:
                 logger.debug(f"Ошибка расчета CPU: {e}")
-                pass
-
-            last_cpu_stats = stats
+        last_cpu_stats = stats
 
         # RAM — вычитаем page cache (Docker usage включает кеш ядра)
         ram_gb = 0
@@ -377,8 +331,8 @@ def get_ollama_metrics():
             "cpu": round(cpu_percent, 2),
             "ram_percent": round(ram_percent, 2),
             "ram_gb": round(ram_gb, 2),
-            "gpu_util": round(gpu_util, 2),
-            "gpu_mem": round(gpu_mem_percent, 2),
+            "gpu_util": 0,
+            "gpu_mem": 0,
         }
     except Exception as e:
         logger.error(f"❌ Ошибка метрик Ollama: {e}", exc_info=True)
@@ -393,55 +347,37 @@ def collect_metrics():
     global last_cpu_stats
     last_cpu_stats = None
 
+    # Прогрев счётчиков, чтобы первый замер был за полный интервал
+    psutil.cpu_percent(interval=None)
+    get_ollama_metrics()
+
     iteration = 0
+    next_tick = time.monotonic() + UPDATE_INTERVAL
     while True:
+        now = time.monotonic()
+        if next_tick > now:
+            time.sleep(next_tick - now)
+        else:
+            next_tick = now
+        next_tick += UPDATE_INTERVAL
+
         try:
             iteration += 1
             timestamp = datetime.now().isoformat()
+            collect_started = time.monotonic()
 
-            # 1. Read all GPU metrics in one pass
-            sys_gpu_util_val = 0
-            sys_gpu_mem_val = 0
-            per_process = {}
-            ollama_gpu_util_val = 0
+            # 1. Единый замер GPU-метрик системы и Ollama
+            gpu_metrics = collect_gpu_metrics()
 
-            if NVIDIA_AVAILABLE and gpu_handles:
-                total_util = 0
-                total_mem_used = 0
-                total_mem_total = 0
-
-                for gpu_id, handle in enumerate(gpu_handles):
-                    try:
-                        util = pynvml.nvmlDeviceGetUtilizationRates(handle)
-                        total_util += util.gpu
-
-                        mem_info = pynvml.nvmlDeviceGetMemoryInfo(handle)
-                        total_mem_used += mem_info.used
-                        total_mem_total += mem_info.total
-
-                        samples = pynvml.nvmlDeviceGetProcessUtilization(handle, 0)
-                        for sample in samples:
-                            pid = sample.pid
-                            if pid not in per_process:
-                                per_process[pid] = {}
-                            per_process[pid][gpu_id] = sample.smUtil
-                    except Exception:
-                        pass
-
-                sys_gpu_util_val = total_util / gpu_count if gpu_count > 0 else 0
-                sys_gpu_mem_val = (total_mem_used / total_mem_total * 100) if total_mem_total > 0 else 0
-
-                ollama_pids = get_ollama_container_pids()
-                ollama_gpu_util_val = compute_ollama_gpu_from_per_process(per_process, ollama_pids)
-
-            # 2. Collect CPU/RAM via existing functions (GPU reads inside are redundant but harmless)
+            # 2. CPU/RAM системы и Ollama
             sys_metrics = get_system_metrics()
             ollama_metrics = get_ollama_metrics()
 
-            # 3. Override GPU with values from the single measurement pass
-            sys_metrics["gpu_util"] = sys_gpu_util_val
-            sys_metrics["gpu_mem"] = sys_gpu_mem_val
-            ollama_metrics["gpu_util"] = ollama_gpu_util_val
+            # 3. GPU-метрики из единого замера
+            sys_metrics["gpu_util"] = gpu_metrics["system_gpu_util"]
+            sys_metrics["gpu_mem"] = gpu_metrics["system_gpu_mem"]
+            ollama_metrics["gpu_util"] = gpu_metrics["ollama_gpu_util"]
+            ollama_metrics["gpu_mem"] = gpu_metrics["ollama_gpu_mem"]
 
             metrics["timestamps"].append(timestamp)
             for key in metrics["system"]:
@@ -455,10 +391,23 @@ def collect_metrics():
                 sys_str = f"CPU={sys_metrics['cpu']:.1f}% RAM={sys_metrics['ram_percent']:.1f}%({sys_metrics['ram_gb']:.1f}GB) GPU={sys_metrics['gpu_util']:.1f}%({sys_metrics['gpu_mem']:.1f}% mem)"
                 ollama_str = f"CPU={ollama_metrics['cpu']:.1f}% RAM={ollama_metrics['ram_percent']:.1f}%({ollama_metrics['ram_gb']:.1f}GB) GPU={ollama_metrics['gpu_util']:.1f}%({ollama_metrics['gpu_mem']:.1f}% mem)"
                 logger.info(f"✅ Система: {sys_str} | Ollama: {ollama_str}")
+
+            elapsed = time.monotonic() - collect_started
+            if elapsed > UPDATE_INTERVAL:
+                logger.warning(
+                    f"Сбор метрик занял {elapsed:.2f} с > интервала {UPDATE_INTERVAL} с"
+                )
         except Exception as e:
             logger.error(f"❌ Ошибка в цикле: {e}", exc_info=True)
 
-        time.sleep(UPDATE_INTERVAL)
+
+def format_duration(seconds):
+    """Человекочитаемая длительность для заголовка панели"""
+    if seconds >= 60 and seconds % 60 == 0:
+        return f"{seconds // 60} мин"
+    if seconds >= 60:
+        return f"{seconds // 60} мин {seconds % 60} сек"
+    return f"{seconds} сек"
 
 
 @app.route("/")
@@ -466,7 +415,8 @@ def index():
     return render_template(
         "index.html",
         update_interval=UPDATE_INTERVAL * 1000,
-        retention_minutes=RETENTION_TIME // 60,
+        retention_label=format_duration(RETENTION_TIME),
+        max_points=BUFFER_SIZE,
     )
 
 

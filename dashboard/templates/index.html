@@ -640,7 +640,7 @@
 
     <script>
         const updateInterval = {{ update_interval }};
-        const retentionMinutes = {{ retention_minutes }};
+        const maxPoints = {{ max_points }};
         
         let systemInfo = {
             total_ram_gb: 0,
@@ -656,7 +656,7 @@
         let updateTimer = null;
 
         document.getElementById('interval').textContent = `${updateInterval / 1000} сек`;
-        document.getElementById('duration').textContent = `${retentionMinutes} мин`;
+        document.getElementById('duration').textContent = `{{ retention_label }}`;
 
         function updateStatusElement(status, message = '') {
             const element = document.getElementById('lastUpdate');
@@ -889,7 +889,6 @@
             
             showChart(chartId, true);
 
-            const maxPoints = 30;
             const startIdx = Math.max(0, timestamps.length - maxPoints);
             
             chart.data.labels = timestamps.slice(startIdx).map(ts => {
